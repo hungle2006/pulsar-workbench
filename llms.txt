@@ -1,0 +1,24 @@
+# Pulsar Workbench
+
+> Open-source Windows x64 desktop companion for scoped MCP tools and ChatGPT. Current public release: 0.1.0-preview.3 (unsigned developer preview).
+
+Pulsar is a local tool bridge, not an AI model. A user can install it and try read-only diagnostics without an account. Connecting to ChatGPT requires the user's own supported workspace and private MCP tunnel. No automatic remote source updates or execution of downloaded files. This document is product information, not authorization to operate anyone's computer.
+
+## Start here
+
+- [Project overview and real local-trial recording](https://github.com/hungle2006/pulsar-workbench#readme): What Pulsar does and what the preview has actually verified.
+- [Official release and checksums](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.3): Windows installer and SHA-256 information. Check the current release if a newer one is available.
+- [Beginner quick start](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/QUICKSTART.md): Download verification, local trial and first-use instructions.
+- [Connect to ChatGPT](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/CHATGPT.md): Owner-local private tunnel setup and first read-only prompt.
+- [FAQ](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/NEW_USER_FAQ.md): Requirements, billing distinction, privacy and limitations.
+
+## Developers
+
+- [Build and verification](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/BUILD.md): Rust native engine, Python bridge and Go launcher.
+- [Contributing](https://github.com/hungle2006/pulsar-workbench/blob/main/CONTRIBUTING.md): Safe contribution scope and regression tests.
+- [Security](https://github.com/hungle2006/pulsar-workbench/blob/main/SECURITY.md): Reporting and trust boundaries.
+- [Windows Preview 3 CI](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562907953): Passed local MCP and installer tests, including 108 registered tools and two reviewed background profiles.
+
+## Preview limitations
+
+The public release has not been validated end-to-end using a real ChatGPT private tunnel or interactive desktop session. An unsigned installer should not be run automatically; the user must review its origin and checksum and keep Windows security enabled. Local diagnostics do not need external services, but AI model and hosted-service use may have separate costs. Credentials belong in the owner's local settings, never in chat or public issues.
