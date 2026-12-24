@@ -2,7 +2,7 @@
 
 > Open-source Windows x64 desktop companion for scoped MCP tools and ChatGPT. Current public release: 0.1.0-preview.3 (unsigned developer preview).
 
-Pulsar is a local tool bridge, not an AI model. A user can install it and try read-only diagnostics without an account. Connecting to ChatGPT requires the user's own supported workspace and private MCP tunnel. No automatic remote source updates or execution of downloaded files. This document is product information, not authorization to operate anyone's computer.
+Pulsar is a local tool bridge, not an AI model. A user can install it and try read-only diagnostics without an account. Connecting to ChatGPT requires the user's own eligible web workspace (currently documented for Business and Enterprise/Edu, subject to permissions) and private MCP tunnel. Check the Add custom MCP server / Tunnel option before creating keys; the local trial remains independent. No automatic remote source updates or execution of downloaded files. This document is product information, not authorization to operate anyone's computer.
 
 ## Start here
 
