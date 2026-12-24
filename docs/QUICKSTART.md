@@ -1,27 +1,27 @@
 # Quick start (English)
 
-**Release status:** unsigned Windows x64 developer preview v0.1.0-preview.1 is available. Windows installation and local MCP smoke tests passed; actual private-tunnel and interactive desktop tests remain outstanding. UI illustrations are design examples, not screenshots of the shipped product.
+**Release status:** unsigned Windows x64 developer preview v0.1.0-preview.2 is available. Windows installation and local MCP smoke tests passed; actual private-tunnel and interactive desktop tests remain outstanding. UI illustrations are design examples, not screenshots of the shipped product.
 
 ## 1. Install from the official release
 
-[Download the official installer (28 MB)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.1/PulsarWorkbenchSetup-0.1.0-preview.1.exe). Check the matching [release notes and checksum](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.1).
+[Download the official installer (28 MB)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbenchSetup-0.1.0-preview.2.exe). Check the matching [release notes and checksum](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.2).
 
 After downloading, open PowerShell in the download folder:
 
 ```powershell
-(Get-FileHash .\PulsarWorkbenchSetup-0.1.0-preview.1.exe -Algorithm SHA256).Hash
+(Get-FileHash .\PulsarWorkbenchSetup-0.1.0-preview.2.exe -Algorithm SHA256).Hash
 ```
 
 Expected SHA-256 (case-insensitive):
 
 ```text
-f530188bbbe7d4dfdf0de4050309f02cc8e8ce0b32b2cdd7e3234b605c20085b
+fac6a13c9b5be70b991f42fea73bec6ac6217d8a5396333cfa6ed8762fe78c70
 ```
 
 Prefer one command? Save the reviewed [Get-Pulsar.ps1](Get-Pulsar.ps1) script locally, then run:
 
 ```powershell
-.\Get-Pulsar.ps1 -Version 0.1.0-preview.1 -Sha256 f530188bbbe7d4dfdf0de4050309f02cc8e8ce0b32b2cdd7e3234b605c20085b
+.\Get-Pulsar.ps1 -Version 0.1.0-preview.2 -Sha256 fac6a13c9b5be70b991f42fea73bec6ac6217d8a5396333cfa6ed8762fe78c70
 ```
 
 The helper downloads and verifies the exact installer without executing it. If your PowerShell policy blocks the script, use the manual download instead; do not change Windows security settings. The installer is unsigned. Open it manually only if you trust the source and checksum.
