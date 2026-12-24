@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: write
 jobs:
   branding:
     runs-on: ubuntu-latest
@@ -91,7 +90,7 @@ jobs:
           readme=Path("README.md")
           text=readme.read_text(encoding="utf-8").replace("It is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1,","Its baseline is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1, followed by tracked Pulsar branding changes,")
           readme.write_text(text,encoding="utf-8")
-          for name in ["build/installer.iss","src/plugin-template/plugin.json",".github/workflows/windows-preview.yml"]:
+          for name in ["build/installer.iss","src/plugin-template/plugin.json"]:
               edit(name,[("0.1.0-preview.1","0.1.0-preview.2")])
           for name in ["tests/verify_public_candidate.py","tests/verify_windows_bundle.py"]:
               edit(name,[("public-preview-1","public-preview-2")])
@@ -109,9 +108,8 @@ jobs:
           PY
           git diff --check
           git status --short
-          git add README.md docs/BUILD.md src/native/README.md src/native/engine src/bridge/server.py src/bridge/capabilities_v3.py src/plugin-template/plugin.json build/installer.iss tests/verify_public_candidate.py tests/verify_windows_bundle.py .github/workflows/windows-preview.yml
+          git add README.md docs/BUILD.md src/native/README.md src/native/engine src/bridge/server.py src/bridge/capabilities_v3.py src/plugin-template/plugin.json build/installer.iss tests/verify_public_candidate.py tests/verify_windows_bundle.py
           git diff --cached --stat
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Unify visible Pulsar branding and prepare developer preview 2'
           git push origin HEAD:main
           git rev-parse HEAD
-          gh workflow run windows-preview.yml --ref main
