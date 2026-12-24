@@ -181,7 +181,7 @@ def menu(win):
     if not native(win):return False
     x0,y0,x1,y1=win[3]
     w=x1-x0;h=y1-y0
-    return w>=220 and h>=110 and 0.4<h/w<1.3
+    return 220<=w<=600 and 110<=h<=500 and 0.4<h/w<1.3
 def result_dialog(win):
     if win[1]!="Pulsar Workbench | Local trial":return False
     try:
