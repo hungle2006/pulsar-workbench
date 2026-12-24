@@ -5,7 +5,7 @@
 ## Choose your first goal
 
 - **Just curious?** Install and try the real local diagnostics. You do not need an AI account.
-- **Want ChatGPT to work with your own PC?** Complete the local trial first, then connect your own private tunnel.
+- **Want ChatGPT to work with your own PC?** Complete the local trial first, then check your eligibility in the ChatGPT connection guide before creating a private tunnel. Not every account can create a custom MCP plugin.
 - **Need help from an AI assistant?** Copy this message into your usual assistant. It can guide you even before Pulsar is connected.
 
 ```text
