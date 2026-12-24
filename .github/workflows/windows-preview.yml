@@ -77,7 +77,7 @@ jobs:
           [IO.File]::WriteAllText($file,$text,[Text.UTF8Encoding]::new($false))
       - name: Compile bridge and single Windows launcher
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --console --name PulsarEngine --collect-all mcp --hidden-import capabilities_v3 --paths src/bridge --distpath build-output/pyinstaller-dist --workpath build-output/pyinstaller-work --specpath build-output src/bridge/server.py
+          python -m PyInstaller --noconfirm --clean --onedir --console --name PulsarEngine --collect-submodules mcp.server.fastmcp --collect-submodules mcp.shared --collect-data mcp --copy-metadata mcp --exclude-module mcp.cli --hidden-import capabilities_v3 --paths src/bridge --distpath build-output/pyinstaller-dist --workpath build-output/pyinstaller-work --specpath build-output src/bridge/server.py
           if ($LASTEXITCODE -ne 0) { throw 'Bridge compilation failed' }
           $bundle = 'build-output/PulsarWorkbench'
           Copy-Item 'build-output/pyinstaller-dist/PulsarEngine/*' $bundle -Recurse -Force
