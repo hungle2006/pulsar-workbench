@@ -6,7 +6,7 @@ async def main():
     with tempfile.TemporaryDirectory() as temp:
         root=pathlib.Path(temp)
         for n in ("server.py","capabilities_v3.py"):
-            raw=(pathlib.Path(__file__).resolve().parents[1]/"src"/"bridge"/n).read_text()
+            raw=(pathlib.Path(__file__).resolve().parents[1]/"src"/"bridge"/n).read_text(encoding="utf-8")
             ast.parse(raw)
             assert not re.search(r"source_maintenance|apply_agent_update|source-updates-v41|--pulse-update-preflight|prj_mWPPq|team_cDwNi|D:\\Downloads|ai-writing-office|hope-1091|tunnel_[a-f0-9]{32}",raw),n
             shutil.copyfile(pathlib.Path(__file__).resolve().parents[1]/"src"/"bridge"/n,root/n)

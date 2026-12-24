@@ -1,10 +1,12 @@
 # Pulsar Workbench
 
-![Pulsar logo](assets/pulsar.png)
+<p align="center"><img src="assets/pulsar.png" width="120" alt="Pulsar Workbench"></p>
 
 [![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg)](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml) · [Apache-2.0](LICENSE)
 
-**A consent-based local AI workbench for Windows**
+**Give ChatGPT a practical workspace on Windows, while you stay in control.**
+
+[Install guide](docs/QUICKSTART.md) · [Connect to ChatGPT](docs/CHATGPT.md) · [Releases](https://github.com/hungle2006/pulsar-workbench/releases) · [Contribute](CONTRIBUTING.md)
 
 Pulsar Workbench is an open-source public edition of the independently maintained Pulse desktop bridge. It brings AI-assisted background tasks and locally approved desktop interaction together through the Model Context Protocol (MCP).
 
