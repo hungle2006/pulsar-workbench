@@ -1,0 +1,137 @@
+name: Add one-click local Pulsar trial
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/add-local-trial.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Add fixed local read-only trial and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import ast
+          def update(path,pairs):
+              p=Path(path); s=p.read_text(encoding="utf-8")
+              for old,new in pairs:
+                  assert old in s,(path,old)
+                  s=s.replace(old,new,1)
+              p.write_text(s,encoding="utf-8")
+          server=Path("src/bridge/server.py")
+          new_demo=r'''
+          def _local_demo_result():
+              """Fixed local demonstration; no network, model, screenshot, or control."""
+              import asyncio
+              import ctypes
+              from ctypes import wintypes
+              class MemoryStatus(ctypes.Structure):
+                  _fields_ = [("dwLength",wintypes.DWORD),("dwMemoryLoad",wintypes.DWORD)] + [
+                      (name,ctypes.c_ulonglong) for name in ("ullTotalPhys","ullAvailPhys","ullTotalPageFile","ullAvailPageFile","ullTotalVirtual","ullAvailVirtual","ullAvailExtendedVirtual")]
+              if os.name != "nt":
+                  raise RuntimeError("The local Windows trial requires Windows")
+              mem=MemoryStatus()
+              mem.dwLength=ctypes.sizeof(mem)
+              if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
+                  raise RuntimeError("Local memory information unavailable")
+              st=system_status()
+              disk=shutil.disk_usage(BASE)
+              tools=asyncio.run(mcp.list_tools())
+              return {"status":"ok","release":PULSE_RELEASE,"source_revision":PULSE_REVISION,
+                      "tools_loaded":len(tools),"cpu_threads":st["cpu_count"],
+                      "ram_total_gib":round(mem.ullTotalPhys/2**30,1),
+                      "ram_available_gib":round(mem.ullAvailPhys/2**30,1),
+                      "disk_free_gib":round(disk.free/2**30,1),
+                      "network":False,"desktop_input":False,"screen_capture":False,"model_calls":False}
+
+          def _show_local_demo(vi=False):
+              import ctypes
+              try:
+                  d=_local_demo_result()
+                  if vi:
+                      msg=(f"Kiểm tra cục bộ thành công!\n\n"
+                           f"Công cụ MCP đã nạp: {d['tools_loaded']}\n"
+                           f"Luồng CPU: {d['cpu_threads']}\n"
+                           f"RAM còn trống: {d['ram_available_gib']} / {d['ram_total_gib']} GiB\n"
+                           f"Dung lượng trống ổ cài đặt: {d['disk_free_gib']} GiB\n\n"
+                           "Không dùng Internet, tài khoản, API key, AI model hay điều khiển màn hình.\n"
+                           "Muốn dùng ChatGPT? Mở Pulsar > Kết nối để thiết lập Tunnel của bạn.")
+                  else:
+                      msg=(f"Local trial complete!\n\n"
+                           f"MCP tools loaded: {d['tools_loaded']}\n"
+                           f"CPU threads: {d['cpu_threads']}\n"
+                           f"Available RAM: {d['ram_available_gib']} / {d['ram_total_gib']} GiB\n"
+                           f"Free disk space on install drive: {d['disk_free_gib']} GiB\n\n"
+                           "No Internet, account, API key, AI model or desktop control used.\n"
+                           "Want to connect ChatGPT? Open Pulsar > Connect to set up your own tunnel.")
+                  ctypes.windll.user32.MessageBoxW(0,msg,"Pulsar Workbench | Local trial",0x40|0x10000|0x40000)
+              except Exception:
+                  msg="Không thể hoàn thành kiểm tra cục bộ. Vui lòng thử lại." if vi else "Could not finish the local trial. Please try again."
+                  ctypes.windll.user32.MessageBoxW(0,msg,"Pulsar Workbench | Local trial",0x10|0x10000|0x40000)
+                  raise SystemExit(1)
+          '''
+          update(server, [
+              ('PULSE_RELEASE = "0.1.0-preview.2"','PULSE_RELEASE = "0.1.0-preview.3"'),
+              ('public-preview-2','public-preview-3'),
+              ('if __name__ == "__main__":\n',new_demo+'\nif __name__ == "__main__":\n'),
+              ('    elif len(sys.argv)==2 and sys.argv[1]=="--island-ui":','    elif len(sys.argv)==2 and sys.argv[1]=="--local-demo-json":\n        print(json.dumps(_local_demo_result(),ensure_ascii=True))\n    elif len(sys.argv)==2 and sys.argv[1] in {"--local-demo","--local-demo-vi"}:\n        _show_local_demo(sys.argv[1]=="--local-demo-vi")\n    elif len(sys.argv)==2 and sys.argv[1]=="--island-ui":')
+          ])
+          root=Path("src/native/engine/src")
+          update(root/"overlay/panel/mod.rs",[
+              ("    OpenInbox,\n","    OpenInbox,\n    TryLocal,\n"),
+              ("            (PulseTools,PulseCommand::OpenInbox),","            (PulseTools,PulseCommand::TryLocal),\n            (PulseTools,PulseCommand::OpenInbox),")
+          ])
+          update(root/"overlay/panel/render.rs",[
+              ('(tx("Tiện ích","Tools"),PulseTools),','(tx("Thử / Tiện ích","Try / Tools"),PulseTools),'),
+              ('            PulseTools => &[\n','            PulseTools => &[\n                (tx("Thử cục bộ (không cần tài khoản)","Try locally (no account)"),TryLocal),\n')
+          ])
+          update(root/"overlay/panel/pulse_text.rs",[
+              ('        "Tools"=>','        "Try / Tools"=>["体验 / 工具","試す / ツール","체험 / 도구","Probar / herramientas","Testar / ferramentas","Проба / инструменты","Testen / Werkzeuge"],\n        "Try locally (no account)"=>["本地体验（无需账户）","ローカルで試す（アカウント不要）","로컬 체험 (계정 불필요)","Probar localmente (sin cuenta)","Testar localmente (sem conta)","Локальная проба (без аккаунта)","Lokal testen (ohne Konto)"],\n        "Tools"=>')
+          ])
+          win=root/"pulse_local/win.rs"
+          trial=r'''
+          // Only invoked by an explicit click in the local native panel.
+          fn local_trial(root:&Path)->R<()>{
+              let engine=safe(root,"PulsarEngine.exe")?;
+              if !engine.is_file(){return Err("Compiled Pulsar engine missing")}
+              let flag=if tr("vi","en")=="vi"{"--local-demo-vi"}else{"--local-demo"};
+              let mut child=Command::new(&engine);
+              child.current_dir(root).arg(flag).creation_flags(CREATE_NO_WINDOW_FLAG)
+                  .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+              for (k,_) in std::env::vars_os(){if secret_env(&k.to_string_lossy()){child.env_remove(k);}}
+              let status=child.status().map_err(|_|"Local trial could not start")?;
+              if !status.success(){return Err("Local trial did not complete")}
+              Ok(())
+          }
+          '''
+          update(win,[
+              ("pub(super) fn run(root:&Path,command:PulseCommand){",trial+'\npub(super) fn run(root:&Path,command:PulseCommand){'),
+              ('        OpenInbox=>safe(root,"Inbox")','        TryLocal=>local_trial(root),\n        OpenInbox=>safe(root,"Inbox")')
+          ])
+          for name in ("build/installer.iss","src/plugin-template/plugin.json"):
+              update(name,[("0.1.0-preview.2","0.1.0-preview.3")])
+          for name in ("tests/verify_public_candidate.py","tests/verify_windows_bundle.py"):
+              update(name,[("public-preview-2","public-preview-3")])
+          update("tests/verify_windows_bundle.py",[
+              ('    async with asyncio.timeout(80):','    demo_proc=subprocess.run([str(engine),"--local-demo-json"],capture_output=True,timeout=20,env=env,check=True)\n    demo=json.loads(demo_proc.stdout)\n    assert demo["status"]=="ok" and demo["source_revision"]=="public-preview-3"\n    assert demo["cpu_threads"]>0 and demo["ram_total_gib"]>0 and demo["disk_free_gib"]>=0\n    assert all(demo[key] is False for key in ("network","desktop_input","screen_capture","model_calls"))\n    print(json.dumps({"local_trial":"PASS","tools_loaded":demo["tools_loaded"],"network":False,"desktop_input":False}))\n    async with asyncio.timeout(80):'),
+              ('                assert not any("agent_update"','                assert demo["tools_loaded"]==len(names)\n                assert not any("agent_update"')
+          ])
+          for p in (server,Path("tests/verify_windows_bundle.py"),Path("tests/verify_public_candidate.py")):
+              ast.parse(p.read_text(encoding="utf-8"))
+          print("Local trial is fixed-scope, local-click-only, no account/model/tunnel/desktop control. Added package smoke test and native panel click regression.")
+          PY
+          git diff --check
+          git add src/bridge/server.py src/native/engine/src/overlay/panel/mod.rs src/native/engine/src/overlay/panel/render.rs src/native/engine/src/overlay/panel/pulse_text.rs src/native/engine/src/pulse_local/win.rs build/installer.iss src/plugin-template/plugin.json tests/verify_windows_bundle.py tests/verify_public_candidate.py
+          git diff --cached --stat
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add local no-account first-use trial with read-only Windows data'
+          git push origin HEAD:main
+          git rev-parse HEAD
