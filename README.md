@@ -1,10 +1,14 @@
 # Pulsar Workbench
 
+![Pulsar logo](assets/pulsar.png)
+
+[![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg)](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml) · [Apache-2.0](LICENSE)
+
 **A consent-based local AI workbench for Windows**
 
-Pulsar Workbench is the planned public distribution of the independently maintained Pulse desktop bridge. It brings AI-assisted background tasks and locally approved desktop interaction together through the Model Context Protocol (MCP).
+Pulsar Workbench is an open-source public edition of the independently maintained Pulse desktop bridge. It brings AI-assisted background tasks and locally approved desktop interaction together through the Model Context Protocol (MCP).
 
-> **Distribution status: preparation.** This repository currently contains documentation and an installation design. No public installer has been verified or published yet. Do not install third-party copies claiming to be this release.
+> **Distribution status: developer preview source.** The source is available under Apache-2.0, and a Windows build workflow is provided. An installer is not yet verified or published. Do not install third-party copies claiming to be this release.
 
 ![Illustrated interface concept](docs/interface.svg)
 
@@ -16,7 +20,7 @@ Pulsar Workbench is the planned public distribution of the independently maintai
 - Use your own private connector and credentials, with local approval for sensitive actions.
 - Download approved public files to a verified local inbox, without executing them.
 
-The internal reference build has been tested independently. The public build requires a separate Windows acceptance run, a reviewed distribution manifest, and third-party license notices. The public edition will not contain the remote source-update, source-review, or rollback tools. It will not contain the original operator's configurations, credentials, project paths, or private data.
+The public source is a separate, sanitized edition. Its local stdio fixture exposes 108 tools and two reviewed background profiles. The public Windows build requires its own acceptance run. The public edition will not contain the remote source-update, source-review, or rollback tools. It will not contain the original operator's configurations, credentials, project paths, or private data.
 
 ## Installation
 
@@ -35,6 +39,8 @@ The AI host connects to a private MCP transport, which delegates fixed, scoped o
 
 ## Source and licensing
 
-This is a binary-distribution project, not an open-source repository. The original application implementation is maintained privately. Compiling an application reduces casual exposure of source but cannot prevent all reverse engineering. Third-party components retain their original licenses; the final installer must include the required copyright, license and notice files. No third-party ownership or endorsement is implied.
+The Pulsar Workbench implementation is open source under [Apache-2.0](LICENSE). The adapted native engine is based on DeskDive, retaining upstream copyright and license materials under [licenses/](licenses/) and [NOTICE](NOTICE). Third-party components remain under their own licenses. The project is independent; no OpenAI or third-party endorsement is implied.
+
+Source: [Python MCP engine](src/bridge/), [native Rust patch](src/native/), [Windows launcher](src/launcher/). See [BUILD.md](docs/BUILD.md) for build, test, and release boundaries.
 
 For reporting vulnerabilities, see [SECURITY.md](SECURITY.md). Never post API keys, tunnel credentials, personal screenshots, or private workspace files in a public issue.

@@ -1,0 +1,2814 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 6bdd592..0f89bc3 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -113,6 +113,15 @@ dependencies = [
+  "num-traits",
+ ]
+ 
++[[package]]
++name = "arbitrary"
++version = "1.5.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
++dependencies = [
++ "derive_arbitrary",
++]
++
+ [[package]]
+ name = "arrayref"
+ version = "0.3.9"
+@@ -480,6 +489,12 @@ dependencies = [
+  "cfg-if",
+ ]
+ 
++[[package]]
++name = "crossbeam-utils"
++version = "0.8.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
++
+ [[package]]
+ name = "crossterm"
+ version = "0.29.0"
+@@ -589,6 +604,17 @@ version = "0.5.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+ 
++[[package]]
++name = "derive_arbitrary"
++version = "1.5.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1b034bd7d5f032402a2479444dcc6f74e36a03f31854d41680fb240ef682a1ac"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 3.0.10",
++]
++
+ [[package]]
+ name = "derive_more"
+ version = "2.1.1"
+@@ -631,6 +657,7 @@ dependencies = [
+  "libc",
+  "ratatui",
+  "reqwest",
++ "ring",
+  "rmp-serde",
+  "serde",
+  "serde_bytes",
+@@ -659,6 +686,8 @@ dependencies = [
+  "x11rb",
+  "xxhash-rust",
+  "zbus",
++ "zeroize",
++ "zip",
+ ]
+ 
+ [[package]]
+@@ -3768,6 +3797,19 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
++[[package]]
++name = "zip"
++version = "2.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1dcb24d0152526ae49b9b96c1dcf71850ca1e0b882e4e28ed898a93c41334744"
++dependencies = [
++ "arbitrary",
++ "crc32fast",
++ "crossbeam-utils",
++ "indexmap",
++ "memchr",
++]
++
+ [[package]]
+ name = "zlib-rs"
+ version = "0.6.9"
+diff --git a/Cargo.toml b/Cargo.toml
+index a03d0c7..c216541 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -23,6 +23,9 @@ wayland = [
+ 
+ [dependencies]
+ base64 = "0.23"
++ring = "0.17.14"
++zeroize = "1.9"
++zip = { version = "2.4.2", default-features = false }
+ clap = { version = "4", features = ["derive"] }
+ cosmic-text = "0.19"
+ crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
+@@ -66,7 +69,7 @@ zbus = { version = "6.6", optional = true, default-features = false, features =
+ cpal = "0.18.2"
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
++windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Time", "Win32_System_Memory"] }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ core-graphics = "0.25"
+diff --git a/src/cli/management.rs b/src/cli/management.rs
+index b7a82fa..73af705 100644
+--- a/src/cli/management.rs
++++ b/src/cli/management.rs
+@@ -128,6 +128,7 @@ pub async fn dispatch_daemon(
+ ) -> Result<Value, ExitStatusCode> {
+     match action {
+         DaemonCommand::Status => ipc_output(ipc.status().await),
++        DaemonCommand::Panel => ipc_output(ipc.request(IpcRequest::ToggleNativePanel).await),
+         DaemonCommand::Stop => ipc_output(ipc.request(IpcRequest::Shutdown).await),
+         DaemonCommand::Start => process
+             .start()
+diff --git a/src/cli/mod.rs b/src/cli/mod.rs
+index fefa1d6..cb93527 100644
+--- a/src/cli/mod.rs
++++ b/src/cli/mod.rs
+@@ -297,6 +297,8 @@ pub enum CredentialCommand {
+ 
+ #[derive(Subcommand)]
+ pub enum DaemonCommand {
++    /// Toggle the local native Island panel; does not authorize input.
++    Panel,
+     Run,
+     Start,
+     Stop,
+diff --git a/src/config/mod.rs b/src/config/mod.rs
+index b65dec1..d8d972e 100644
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -25,7 +25,7 @@ pub use memory::{
+ };
+ 
+ pub fn default_config_dir() -> Option<PathBuf> {
+-    std::env::home_dir().map(|home| home.join(".config").join("deskdive"))
++    std::env::home_dir().map(|home| home.join(".config").join("pulsar-workbench"))
+ }
+ 
+ // These names are single directory entries on every supported platform.
+diff --git a/src/control/owner.rs b/src/control/owner.rs
+index 60a227c..7135bba 100644
+--- a/src/control/owner.rs
++++ b/src/control/owner.rs
+@@ -806,7 +806,7 @@ impl Owner {
+             ResetSession => {
+                 let _ = self.reset_session(SessionResetReason::UserRequested).await;
+             }
+-            ShowAgentPermission | ReplayHistory { .. } | OpenConsole => return,
++            ShowAgentPermission | ReplayHistory { .. } | OpenConsole | Pulse(_) => return,
+         }
+         self.refresh_local_panel();
+     }
+@@ -1606,7 +1606,13 @@ impl Owner {
+         receipt: Option<ResultMsg>,
+     ) {
+         let mut scene = self.scene();
+-        let context = self.hud_context();
++        let mut context = self.hud_context();
++        // execute() has already entered Running. Pass the NEW label itself
++        // as advisory HUD metadata, not a stale label retained in the canvas.
++        context.annotation_notice = changes.iter().rev().find_map(|shape| match shape {
++            OverlayShape::Label { text, .. } => Some(text.clone()),
++            _ => None,
++        });
+         scene.revision += 1;
+         if changes.is_empty() {
+             scene.shapes.clear();
+diff --git a/src/daemon/ipc.rs b/src/daemon/ipc.rs
+index 501bb5b..983eab8 100644
+--- a/src/daemon/ipc.rs
++++ b/src/daemon/ipc.rs
+@@ -115,6 +115,8 @@ pub enum IpcRequest {
+     RecordStart,
+     RecordStop,
+     RecordStatus,
++    /// Local presentation only; no settings change or approval.
++    ToggleNativePanel,
+     Shutdown,
+ }
+ 
+@@ -193,13 +195,13 @@ pub fn default_ipc_endpoint() -> PathBuf {
+         crate::config::default_config_dir()
+             .map(|dir| transport::resolve_endpoint(dir.join("run").join("deskdive.sock")))
+             .unwrap_or_else(|| {
+-                PathBuf::from(format!("/tmp/deskdive-{}/deskdive.sock", transport::uid()))
++                PathBuf::from(format!("/tmp/pulsar-workbench-{}/pulsar.sock", transport::uid()))
+             })
+     }
+     #[cfg(windows)]
+     {
+         let user = transport::user_sid().unwrap_or_default();
+-        PathBuf::from(format!(r"\\.\pipe\deskdive-ipc-{user}"))
++        PathBuf::from(format!(r"\\.\pipe\pulsar-workbench-ipc-{user}"))
+     }
+ }
+ 
+diff --git a/src/daemon/server.rs b/src/daemon/server.rs
+index d8b651c..7b52303 100644
+--- a/src/daemon/server.rs
++++ b/src/daemon/server.rs
+@@ -557,6 +557,7 @@ impl DaemonServer {
+         let control = self.control();
+         match request {
+             Status | StatusCurrent => return Ok(IpcResponse::Status(self.status().await?)),
++            ToggleNativePanel => { self.0.overlay.toggle_quick_panel();return Ok(IpcResponse::Accepted); },
+             Prompt { text } => return self.run_prompt(GrantOwner::Cli, text).await,
+             Observe(request) => return Ok(self.0.host.observe(request, None).await?.into()),
+             ObserveRoi { request, roi } => {
+@@ -744,6 +745,18 @@ impl DaemonServer {
+         use PanelAction::*;
+         let mut patch = RuntimeSettingsPatch::default();
+         match action {
++            Pulse(command) => {
++                // These menu commands originate from the physical native panel;
++                // never expose them as MCP calls or remote input.
++                if !crate::pulse_local::available() {
++                    return Failure::Invalid("pulse_local_unavailable").into();
++                }
++                if self.stop().await.is_err() {
++                    return Failure::Invalid("stop_before_settings_failed").into();
++                }
++                return if crate::pulse_local::dispatch(command) { IpcResponse::Accepted }
++                    else { Failure::Invalid("pulse_local_busy").into() };
++            }
+             TogglePanel => {
+                 self.0.overlay.toggle_quick_panel();
+                 return IpcResponse::Accepted;
+@@ -769,6 +782,15 @@ impl DaemonServer {
+                 return IpcResponse::Accepted;
+             }
+             OpenConsole => {
++                if std::env::var_os("WAI_MCP_STATUS_FILE").is_some() {
++                    // This action is produced by the local native panel/tray.
++                    // Entering private connection settings ends desktop control.
++                    if self.stop().await.is_err() {
++                        return Failure::Invalid("stop_before_settings_failed").into();
++                    }
++                    self.0.overlay.toggle_quick_panel();
++                    return IpcResponse::Accepted;
++                }
+                 let exe = std::env::current_exe().ok();
+                 let config_path = self.0.config.clone();
+                 let spawned = exe.is_some_and(|exe| spawn_console(&exe, &config_path));
+diff --git a/src/i18n/catalog.rs b/src/i18n/catalog.rs
+index b974e8d..964c327 100644
+--- a/src/i18n/catalog.rs
++++ b/src/i18n/catalog.rs
+@@ -10,11 +10,149 @@ fn col(locale: Locale) -> usize {
+         Locale::PtBr => 5,
+         Locale::Ru => 6,
+         Locale::De => 7,
++        Locale::Vi => 0,
+     }
+ }
+ 
+ pub fn lookup(locale: Locale, key: MsgKey) -> &'static str {
+     use MsgKey::*;
++    if locale == Locale::Vi {
++        let translated = match key {
++            Ready => Some("Sẵn sàng"),
++            StatusReady => Some("Sẵn sàng"),
++            StatusListening => Some("Đang nghe"),
++            StatusRunning => Some("Đang chạy"),
++            StatusPaused => Some("Tạm dừng (bạn điều khiển)"),
++            StatusStopped => Some("Đã dừng"),
++            Confirm => Some("Xác nhận"),
++            BtnConfirm => Some("Xác nhận"),
++            Cancel => Some("Hủy"),
++            BtnCancel => Some("Hủy"),
++            BtnStop => Some("Dừng"),
++            BtnPause => Some("Tạm dừng"),
++            BtnResume => Some("Tiếp tục"),
++            BtnAllowOnce => Some("Cho phép một lần"),
++            BtnDeny => Some("Từ chối"),
++            HintDoubleEsc => Some("Nhấn Esc hai lần để dừng"),
++            HintAutoCancel => Some("Tự hủy sau {} giây"),
++            ErrDrift => Some("Màn hình đã đổi. Đã hủy thao tác."),
++            ModeGuide => Some("Hướng dẫn"),
++            ModeStandard => Some("Tiêu chuẩn"),
++            ModeDryRun => Some("Chạy thử"),
++            ModeStepConfirm => Some("Xác nhận từng bước"),
++            PacingCalm => Some("Chậm"),
++            PacingStandard => Some("Bình thường"),
++            PacingFast => Some("Nhanh"),
++            PanelResetSession => Some("Đặt lại phiên"),
++            PanelSkin => Some("Giao diện"),
++            PanelLanguage => Some("Ngôn ngữ"),
++            PanelOpenConsole => Some("Mở bảng điều khiển"),
++            TabLive => Some("Trực tiếp"),
++            SelfCheckBtn => Some("Tự kiểm tra"),
++            PlaceholderInput => Some("Nhập yêu cầu"),
++            PhaseThinking => Some("Đang suy nghĩ"),
++            PhaseLocating => Some("Đang tìm"),
++            PhaseMoving => Some("Đang di chuyển"),
++            PhaseClicking => Some("Đang nhấn"),
++            PhaseDragging => Some("Đang kéo"),
++            PhaseScrolling => Some("Đang cuộn"),
++            PhaseTyping => Some("Đang nhập"),
++            PhaseChecking => Some("Đang kiểm tra"),
++            StatusEditing => Some("Đang chỉnh sửa"),
++            StatusReviewing => Some("Chờ duyệt"),
++            CardAgentPerm => Some("Quyền tác tử"),
++            PanelOpenPerm => Some("Quyền truy cập"),
++            PanelMicMute => Some("Tắt mic"),
++            PanelSkinDefault => Some("Mặc định"),
++            PanelQuit => Some("Thoát"),
++            BtnReplay => Some("Xem lại"),
++            StatusPausedShort => Some("Tạm dừng"),
++            StatusMicMuted => Some("Đã tắt mic"),
++            PanelTitle => Some("Điều khiển nhanh"),
++            PanelMode => Some("Chế độ thực thi"),
++            PanelPacing => Some("Tốc độ"),
++            PanelMicOn => Some("Mic bật"),
++            PanelMicOff => Some("Mic tắt"),
++            PanelMicUnmute => Some("Bật mic"),
++            PanelTrayOnly => Some("Chỉ khay"),
++            PanelShowHud => Some("Hiện Island"),
++            PanelRouteNone => Some("Chưa gắn mô hình"),
++            PanelReplayBusy => Some("Đang phát lại"),
++            PanelNoTrace => Some("Chưa có lịch sử"),
++            HudStyle => Some("Kiểu Island"),
++            HudPill => Some("Thanh gọn"),
++            HudCompanion => Some("Mở rộng"),
++            HudAnchor => Some("Vị trí"),
++            HudTopLeft => Some("Trên trái"),
++            HudTopRight => Some("Trên phải"),
++            HudMiddleLeft => Some("Giữa trái"),
++            HudMiddleRight => Some("Giữa phải"),
++            HudBottomLeft => Some("Dưới trái"),
++            HudBottomRight => Some("Dưới phải"),
++            ReviewMove => Some("Di chuyển"),
++            ReviewDrag => Some("Kéo"),
++            ReviewPaste => Some("Dán"),
++            ReviewLaunchApp => Some("Mở ứng dụng"),
++            ReviewOpenUrl => Some("Mở URL"),
++            ReviewFocusWindow => Some("Chọn cửa sổ"),
++            ReviewLeftButton => Some("Nút trái"),
++            ReviewRightButton => Some("Nút phải"),
++            ReviewMiddleButton => Some("Nút giữa"),
++            ReviewRequestUntitled => Some("Yêu cầu chưa đặt tên"),
++            TabModels => Some("Mô hình"),
++            TabModelsCompact => Some("Mô hình"),
++            TabActivity => Some("Hoạt động"),
++            TabActivityCompact => Some("Hoạt động"),
++            TabSystem => Some("Hệ thống"),
++            TabSystemCompact => Some("Hệ thống"),
++            TabSettings => Some("Cài đặt"),
++            TabUsage => Some("Sử dụng"),
++            TabHistory => Some("Lịch sử"),
++            TabDiagnostics => Some("Chẩn đoán"),
++            TabMemory => Some("Bộ nhớ"),
++            TabLiveCompact => Some("Trực tiếp"),
++            TuiBack => Some("Quay lại"),
++            TuiClose => Some("Đóng"),
++            TuiSave => Some("Lưu"),
++            TuiSaved => Some("Đã lưu"),
++            TuiDiscard => Some("Bỏ thay đổi"),
++            TuiRetry => Some("Thử lại"),
++            TuiOn => Some("Bật"),
++            TuiOff => Some("Tắt"),
++            TuiDefault => Some("Mặc định"),
++            TuiBusy => Some("Đang bận"),
++            TuiUnavailable => Some("Không khả dụng"),
++            TuiPermissionDenied => Some("Không có quyền"),
++            TuiTimedOut => Some("Hết thời gian"),
++            LiveSession => Some("Phiên trực tiếp"),
++            LiveChecking => Some("Đang kiểm tra"),
++            LiveStopped => Some("Đã dừng"),
++            LiveStart => Some("Bắt đầu"),
++            LiveStarting => Some("Đang khởi động"),
++            LiveStartFailed => Some("Khởi động thất bại"),
++            ReviewFocusChanged => Some("Cửa sổ đã đổi"),
++            ReviewDisplayChanged => Some("Màn hình đã đổi"),
++            ReviewTargetChanged => Some("Đích đã đổi"),
++            ReviewEvidenceUnavailable => Some("Không có bằng chứng"),
++            ReviewExpired => Some("Đã hết hạn"),
++            ReviewWithdrawn => Some("Đã rút lại"),
++            ReviewAuthorityLost => Some("Đã mất quyền"),
++            ReviewEntryBlocked => Some("Đã chặn yêu cầu"),
++            ReviewStillExport => Some("Xuất ảnh tĩnh"),
++            SetupTitle => Some("Cài đặt"),
++            WatchIdle => Some("Chờ"),
++            WatchActive => Some("Theo dõi"),
++            WatchMatched => Some("Đã khớp"),
++            WatchLocalOnly => Some("Chỉ cục bộ"),
++            WatchUnavailable => Some("Không khả dụng"),
++            RecStop => Some("Dừng ghi"),
++            RecStart => Some("Bắt đầu ghi"),
++            RecOff => Some("Không ghi"),
++            RecUnavailable => Some("Không thể ghi"),
++            _ => None,
++        };
++        if let Some(text) = translated { return text; }
++    }
+     let rows: [&'static str; 8] = match key {
+         // 44 preserved keys
+         Ready | StatusReady => [
+@@ -543,14 +681,14 @@ pub fn lookup(locale: Locale, key: MsgKey) -> &'static str {
+             "Führt Routineaktionen direkt aus und fragt bei heiklen Schritten.",
+         ],
+         SetupTitle => [
+-            "DeskDive Setup",
+-            "DeskDive 初始配置",
+-            "DeskDive 初期設定",
+-            "DeskDive 초기 설정",
++            "Pulse Setup",
++            "Pulse 初始配置",
++            "Pulse 初期設定",
++            "Pulse 초기 설정",
+             "Configuración inicial",
+             "Configuração inicial",
+-            "Настройка DeskDive",
+-            "DeskDive-Einrichtung",
++            "Настройка Pulse",
++            "Pulse-Einrichtung",
+         ],
+         SetupStep1 => [
+             "Choose display language",
+@@ -3505,14 +3643,14 @@ pub fn lookup(locale: Locale, key: MsgKey) -> &'static str {
+             "Steuerung fehlgeschlagen.",
+         ],
+         DoctorTitle => [
+-            "DeskDive diagnostics",
+-            "DeskDive 环境诊断",
+-            "DeskDive 診断",
+-            "DeskDive 진단",
+-            "Diagnóstico de DeskDive",
+-            "Diagnóstico do DeskDive",
+-            "Диагностика DeskDive",
+-            "DeskDive-Diagnose",
++            "Pulse diagnostics",
++            "Pulse 环境诊断",
++            "Pulse 診断",
++            "Pulse 진단",
++            "Diagnóstico de Pulse",
++            "Diagnóstico do Pulse",
++            "Диагностика Pulse",
++            "Pulse-Diagnose",
+         ],
+         DoctorStatusOk => ["ok", "正常", "正常", "정상", "ok", "ok", "ок", "ok"],
+         DoctorStatusMissing => [
+@@ -4589,14 +4727,14 @@ pub fn lookup_ascii(locale: Locale, key: MsgKey) -> &'static str {
+             "Fuehrt Routineaktionen direkt aus und fragt bei heiklen Schritten.",
+         ],
+         SetupTitle => [
+-            "DeskDive Setup",
+-            "DeskDive Peizhi",
+-            "DeskDive Settei",
+-            "DeskDive Seoljeong",
++            "Pulse Setup",
++            "Pulse Peizhi",
++            "Pulse Settei",
++            "Pulse Seoljeong",
+             "Configuracion inicial",
+             "Configuracao inicial",
+-            "Nastroyka DeskDive",
+-            "DeskDive-Einrichtung",
++            "Nastroyka Pulse",
++            "Pulse-Einrichtung",
+         ],
+         SetupStep1 => [
+             "Choose display language",
+@@ -7436,14 +7574,14 @@ pub fn lookup_ascii(locale: Locale, key: MsgKey) -> &'static str {
+             "Steuerung fehlgeschlagen.",
+         ],
+         DoctorTitle => [
+-            "DeskDive diagnostics",
+-            "DeskDive huanjing zhenduan",
+-            "DeskDive shindan",
+-            "DeskDive jindan",
+-            "Diagnostico de DeskDive",
+-            "Diagnostico do DeskDive",
+-            "Diagnostika DeskDive",
+-            "DeskDive-Diagnose",
++            "Pulse diagnostics",
++            "Pulse huanjing zhenduan",
++            "Pulse shindan",
++            "Pulse jindan",
++            "Diagnostico de Pulse",
++            "Diagnostico do Pulse",
++            "Diagnostika Pulse",
++            "Pulse-Diagnose",
+         ],
+         DoctorStatusOk => ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+         DoctorStatusMissing => [
+diff --git a/src/i18n/mod.rs b/src/i18n/mod.rs
+index e293034..b80fdc5 100644
+--- a/src/i18n/mod.rs
++++ b/src/i18n/mod.rs
+@@ -17,10 +17,11 @@ pub enum Locale {
+     PtBr,
+     Ru,
+     De,
++    Vi,
+ }
+ 
+ impl Locale {
+-    pub const ALL: [Self; 8] = [
++    pub const ALL: [Self; 9] = [
+         Self::En,
+         Self::ZhCn,
+         Self::Ja,
+@@ -29,6 +30,7 @@ impl Locale {
+         Self::PtBr,
+         Self::Ru,
+         Self::De,
++        Self::Vi,
+     ];
+ 
+     pub fn tag(self) -> &'static str {
+@@ -41,6 +43,7 @@ impl Locale {
+             Self::PtBr => "pt-BR",
+             Self::Ru => "ru",
+             Self::De => "de",
++            Self::Vi => "vi",
+         }
+     }
+ 
+@@ -54,6 +57,7 @@ impl Locale {
+             Self::PtBr => "Português (BR)",
+             Self::Ru => "Русский",
+             Self::De => "Deutsch",
++            Self::Vi => "Tiếng Việt",
+         }
+     }
+ 
+@@ -67,6 +71,7 @@ impl Locale {
+             Self::PtBr => "Portuguese (BR)",
+             Self::Ru => "Russian",
+             Self::De => "German",
++            Self::Vi => "Vietnamese",
+         }
+     }
+ 
+@@ -81,11 +86,13 @@ impl Locale {
+             "pt" => Some(Self::PtBr),
+             "ru" => Some(Self::Ru),
+             "de" => Some(Self::De),
++            "vi" => Some(Self::Vi),
+             _ => None,
+         }
+     }
+ 
+     pub fn detect_system() -> Self {
++        if std::env::var_os("WAI_MCP_STATUS_FILE").is_some() { return Self::En; }
+         sys_locale::get_locale()
+             .as_deref()
+             .and_then(Self::from_tag)
+@@ -616,7 +623,7 @@ mod tests {
+ 
+     #[test]
+     fn all_419_keys_have_clean_translations_and_ascii_fallbacks() {
+-        assert_eq!(Locale::ALL.len(), 8);
++        assert_eq!(Locale::ALL.len(), 9);
+         assert_eq!(MsgKey::ALL.len(), 419);
+         for &key in MsgKey::ALL {
+             let expected_slots = slots(I18nCatalog::new(Locale::En).text(key));
+diff --git a/src/lib.rs b/src/lib.rs
+index ee7f6bf..670fcf9 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -13,6 +13,7 @@ pub mod i18n;
+ pub mod mcp;
+ pub mod models;
+ pub mod overlay;
++mod pulse_local;
+ pub mod recording;
+ pub mod screenshots;
+ #[cfg(target_os = "linux")]
+diff --git a/src/main.rs b/src/main.rs
+index ab4b7b4..4b8f8c4 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -934,7 +934,7 @@ async fn execute(mut cli: Cli) -> Result<(), Error> {
+             return Ok(());
+         }
+         Some(
+-            Command::Daemon(DaemonCommand::Status | DaemonCommand::Stop)
++            Command::Daemon(DaemonCommand::Status | DaemonCommand::Stop | DaemonCommand::Panel)
+             | Command::Session(_)
+             | Command::Uplink { .. }
+             | Command::Record { .. },
+@@ -944,6 +944,7 @@ async fn execute(mut cli: Cli) -> Result<(), Error> {
+                 Some(Command::Daemon(DaemonCommand::Status)) => {
+                     ipc.request(IpcRequest::StatusCurrent).await
+                 }
++                Some(Command::Daemon(DaemonCommand::Panel)) => {ipc.request(IpcRequest::ToggleNativePanel).await}
+                 Some(Command::Daemon(DaemonCommand::Stop)) => {
+                     ipc.request(IpcRequest::Shutdown).await
+                 }
+diff --git a/src/overlay/layout.rs b/src/overlay/layout.rs
+index 3d117a5..9c5a9cc 100644
+--- a/src/overlay/layout.rs
++++ b/src/overlay/layout.rs
+@@ -217,6 +217,10 @@ pub struct PillLayout {
+     pub(super) muted: bool,
+     pub(super) recording: Option<RecordingMark>,
+     live_width: u32,
++    pub(super) pulse_compact: bool,
++    pub(super) pulse_activity: Option<String>,
++    pub(super) pulse_expanded: bool,
++    pub(super) pulse_panel_above: bool,
+ }
+ 
+ #[derive(Debug, Clone)]
+@@ -367,6 +371,10 @@ impl PillLayout {
+             muted: false,
+             recording: None,
+             live_width: 0,
++            pulse_compact: false,
++            pulse_activity: None,
++            pulse_expanded: false,
++            pulse_panel_above: false,
+         };
+         let stop_w = (34.
+             + (render::measure_text(fonts, c.text(MsgKey::BtnStop), None, s, Weight::SEMIBOLD).0
+@@ -489,6 +497,70 @@ impl PillLayout {
+         l
+     }
+ 
++    /// Pulse's compact Ready/Stopped face. Trusted review, recording, active
++    /// input, and the normal DeskDive layout are deliberately unaffected.
++    pub(super) fn compact_pulse(&mut self, state: &PillState, top_offset: u32) {
++        if self.card.is_some() || self.notice.is_some() || self.recording.is_some()
++            || !matches!(state, PillState::Ready | PillState::Terminated) {
++            return;
++        }
++        let s = self.scale;
++        let px = |n: u32| (s * n as f32).round() as u32;
++        let stopped = *state == PillState::Terminated;
++        let stop_w = self.stop.map(|r| (r.width as f32 / s).ceil() as u32).unwrap_or(68).max(68);
++        let has_editor = self.editor.is_some();
++        let w = if stopped { 142 } else { 36 + 64 + (if has_editor { 38 } else { 0 }) + stop_w + 8 };
++        if px(w) > self.host.width || px(44) > self.host.height {
++            return;
++        }
++        self.bounds.width = px(w);
++        self.bounds.height = px(44);
++        self.live_width = px(w);
++        self.orb = rect(px(6), px(6), px(32), px(32));
++        self.status = rect(px(38), 0, px(if stopped { 96 } else { 64 }), px(44));
++        self.resume = None;
++        if stopped {
++            self.editor = None;
++            self.stop = None;
++        } else {
++            let x = w - 6 - stop_w;
++            self.stop = Some(rect(px(x), px(6), px(x + stop_w)-px(x), px(38)-px(6)));
++            if has_editor {
++                self.editor = Some(rect(px(x-38), px(6), px(x-6)-px(x-38), px(38)-px(6)));
++            }
++        }
++        self.pulse_compact = true;
++        self.place_pill(top_offset, None, None);
++    }
++
++    /// Widen only the local presentation; keep the same Stop/editor sizes.
++    pub(super) fn pulse_activity(&mut self, label: String, top_offset: u32) {
++        if !self.pulse_compact || self.stop.is_none() || self.card.is_some() || self.notice.is_some() {
++            return;
++        }
++        self.pulse_activity = Some(label);
++        self.grow_pulse(336., top_offset);
++    }
++
++    pub(super) fn expand_pulse(&mut self, top_offset: u32) {
++        if !self.pulse_compact { return; }
++        self.pulse_expanded=true;
++        self.grow_pulse(336., top_offset);
++    }
++
++    fn grow_pulse(&mut self, logical_width: f32, top_offset: u32) {
++        let wanted=(logical_width*self.scale).round() as u32;
++        let new_width=wanted.min(self.host.width);
++        if new_width <= self.bounds.width { return; }
++        let delta=new_width-self.bounds.width;
++        self.bounds.width=new_width;
++        self.live_width=new_width;
++        self.status.width=self.status.width.saturating_add(delta);
++        if let Some(ref mut r)=self.stop { r.x=r.x.saturating_add_unsigned(delta); }
++        if let Some(ref mut r)=self.editor { r.x=r.x.saturating_add_unsigned(delta); }
++        self.place_pill(top_offset,None,None);
++    }
++
+     /// Move the surface only. All control rectangles stay in bitmap coordinates.
+     pub(super) fn place_pill(
+         &mut self,
+diff --git a/src/overlay/mod.rs b/src/overlay/mod.rs
+index 8b5f1bd..51729fd 100644
+--- a/src/overlay/mod.rs
++++ b/src/overlay/mod.rs
+@@ -13,6 +13,7 @@ pub mod hud_snapshot;
+ mod layout;
+ #[cfg(target_os = "macos")]
+ mod macos;
++mod mcp_badge;
+ mod native;
+ pub mod panel;
+ mod render;
+@@ -169,6 +170,9 @@ pub struct HudContext {
+     pub notice: Option<crate::i18n::MsgKey>,
+     pub generation_id: u64,
+     pub command: Option<std::sync::Arc<str>>,
++    /// One local advisory annotation from the current annotation command.
++    /// Never an input authorization or a trusted review.
++    pub annotation_notice: Option<String>,
+     pub presentation: HudPresentation,
+ }
+ 
+diff --git a/src/overlay/native.rs b/src/overlay/native.rs
+index f7f164c..2325725 100644
+--- a/src/overlay/native.rs
++++ b/src/overlay/native.rs
+@@ -32,6 +32,17 @@ use animation::{Canvas, FRAME, FeedbackInbox, MotionTrail, VisualReplay};
+ 
+ const LAYOUT_SETTLE: Duration = Duration::from_millis(250);
+ const SPEECH_EXPANSION: Duration = Duration::from_millis(160);
++const PULSE_ACTIVITY_TTL: Duration = Duration::from_secs(20);
++
++/// Advisory text, never an action or trusted approval. Strip control/bidi
++/// formatting and bound the amount of text passed to the glyph renderer.
++fn sanitize_pulse_label(label: &str) -> Option<String> {
++    let text: String = label.chars()
++        .filter(|c| !c.is_control() && !matches!(*c, '\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
++        .take(96).collect();
++    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
++    (!text.is_empty()).then_some(text)
++}
+ 
+ pub(super) use super::{DrawUpdate, Surfaces};
+ 
+@@ -562,6 +573,9 @@ struct Hud<S> {
+     countdown: Option<String>,
+     expired_presentation: Option<u64>,
+     last_panel_gen: Option<u64>,
++    pulse_preview_key: Option<(u64,u64)>,
++    pulse_preview_until: Option<Instant>,
++    pulse_preview_text: Option<String>,
+     options: HudOptions,
+ }
+ 
+@@ -587,11 +601,16 @@ impl<S: Surfaces> Hud<S> {
+     }
+ 
+     fn with_options(windows: S, events: Events, options: HudOptions, shared: Shared) -> Self {
++        let renderer = Renderer::new();
++        let mut chrome = Chrome::default();
++        // Only the Pulse bridge's native pill uses free positioning.
++        // Standalone/companion modes retain upstream docking behavior.
++        chrome.free_drag = renderer.mcp_badge.is_some();
+         Self {
+-            chrome: Chrome::default(),
++            chrome,
+             windows,
+             events,
+-            renderer: Renderer::new(),
++            renderer,
+             scene: None,
+             workspace: Rect {
+                 x: 0,
+@@ -617,6 +636,9 @@ impl<S: Surfaces> Hud<S> {
+             countdown: None,
+             expired_presentation: None,
+             last_panel_gen: Some(0),
++            pulse_preview_key: None,
++            pulse_preview_until: None,
++            pulse_preview_text: None,
+             options,
+             shared,
+             context: HudContext::default(),
+@@ -737,10 +759,10 @@ impl<S: Surfaces> Hud<S> {
+                 if self.scene.is_none() {
+                     self.present_ready()?;
+                 }
+-                let can_open = self
+-                    .scene
+-                    .as_ref()
+-                    .is_some_and(|s| Chrome::allows_panel(&s.pill, &self.context.presentation));
++                let can_open = self.scene.as_ref().is_some_and(|s| {
++                    self.chrome
++                        .allows_local_panel(&s.pill, &self.context.presentation)
++                });
+                 if can_open {
+                     self.chrome.toggle(&self.options.skin);
+                     self.redraw_chrome()?;
+@@ -765,6 +787,9 @@ impl<S: Surfaces> Hud<S> {
+                 self.relayout()
+             }
+             Command::Anchor(v) => {
++                if self.options.anchor != v {
++                    self.chrome.reset_free_position();
++                }
+                 self.options.anchor = v;
+                 self.relayout()
+             }
+@@ -1144,12 +1169,31 @@ impl<S: Surfaces> Hud<S> {
+         repaint
+     }
+ 
++    fn pulse_display_at(
++        displays: &[crate::desktop::MonitorInfo],
++        point: (i32, i32),
++    ) -> Option<&crate::desktop::MonitorInfo> {
++        displays
++            .iter()
++            .find(|m| m.bounds.contains(point.0, point.1))
++    }
++
+     fn layout(&mut self, scene: &Scene) -> ResultOf<PillLayout> {
+         let mut displays = self.windows.displays()?;
+         for m in &mut displays {
+             m.scale_factor = match self.options.scale {
+                 Some(s) if s.is_finite() => s as f64,
+-                _ => self.windows.ui_scale(m)? as f64,
++                _ => {
++                    let auto = self.windows.ui_scale(m)? as f64;
++                    // Keep a usable 100% minimum; a modest reduction on HiDPI
++                    // makes the Pulse face less obstructive without changing
++                    // the geometry of individual controls at a given scale.
++                    if self.chrome.free_drag {
++                        (auto * 0.9).max(1.0)
++                    } else {
++                        auto
++                    }
++                }
+             };
+         }
+         displays
+@@ -1165,6 +1209,15 @@ impl<S: Surfaces> Hud<S> {
+             .monitor_id
+             .as_deref()
+             .and_then(|id| displays.iter().find(|d| d.id == id))
++            .or_else(|| {
++                if self.chrome.free_drag {
++                    self.chrome
++                        .free_position()
++                        .and_then(|p| Self::pulse_display_at(&displays, p))
++                } else {
++                    None
++                }
++            })
+             .or_else(|| displays.iter().find(|d| d.primary))
+             .or_else(|| displays.first())
+             .cloned()
+@@ -1202,7 +1255,25 @@ impl<S: Surfaces> Hud<S> {
+                 notice,
+             )
+         };
+-        let face = layout(notice);
++        let mut face = layout(notice);
++        if self.chrome.free_drag
++            && !self.chrome.model.recording.is_active()
++            && self.context.presentation == HudPresentation::None
++        {
++            let advisory_running=scene.pill==PillState::Running && self.context.annotation_notice.is_some();
++            let activity=(scene.pill==PillState::Ready || advisory_running)
++                && self.pulse_preview_until.is_some_and(|until| Instant::now()<until)
++                && self.pulse_preview_text.is_some();
++            // Use the compact geometry during *presentation-only* annotation
++            // work. Actual native session state remains Running, and all
++            // hit tests and review/stop decisions still receive the real state.
++            let face_state=if advisory_running && activity { &PillState::Ready } else { &scene.pill };
++            face.compact_pulse(face_state, options.top_offset);
++            if activity && let Some(label)=self.pulse_preview_text.clone() {
++                face.pulse_activity(label, options.top_offset);
++            }
++            if self.chrome.open { face.expand_pulse(options.top_offset); }
++        }
+         // A long explanation must not cost the operator the Resume target.
+         if scene.pill == PillState::Paused && notice.is_some() && face.resume.is_none() {
+             return Ok(layout(None));
+@@ -1211,6 +1282,34 @@ impl<S: Surfaces> Hud<S> {
+     }
+ 
+     fn present(&mut self, scene: Scene, authoritative: bool) -> ResultOf<()> {
++        if self.chrome.free_drag && authoritative {
++            let key=(self.context.generation_id,scene.revision);
++            let previous=self.pulse_preview_key;
++            let same_generation=previous.is_some_and(|old|old.0==key.0);
++            self.pulse_preview_key=Some(key);
++            if !same_generation || !matches!(scene.pill,PillState::Ready|PillState::Running)
++                || self.context.presentation!=HudPresentation::None
++            {
++                self.pulse_preview_until=None;
++                self.pulse_preview_text=None;
++            }
++            if matches!(scene.pill,PillState::Ready|PillState::Running)
++                && self.context.presentation==HudPresentation::None
++            {
++                if let Some(label)=self.context.annotation_notice.as_deref().and_then(sanitize_pulse_label) {
++                    // Exact new annotation from the owner can arrive in Running.
++                    // Carry it through settle_turn()/finish_hud into Ready.
++                    self.pulse_preview_text=Some(label);
++                    self.pulse_preview_until=Some(Instant::now()+PULSE_ACTIVITY_TTL);
++                } else if scene.pill==PillState::Running || !scene.shapes.iter().any(|shape|matches!(shape,OverlayShape::Label{..})) {
++                    // Real input, clear annotations, and unrelated running
++                    // work never reuse an old advisory label. A normal Ready
++                    // presentation merely retains the current explicit notice.
++                    self.pulse_preview_until=None;
++                    self.pulse_preview_text=None;
++                }
++            }
++        }
+         let workspace = self.windows.workspace()?;
+         let mut layout = self.layout(&scene)?;
+         self.windows.review_scroll_hit(None);
+@@ -1309,6 +1408,9 @@ impl<S: Surfaces> Hud<S> {
+             return false;
+         }
+         self.retired = true;
++        self.pulse_preview_until=None;
++        self.pulse_preview_text=None;
++        if let Some(layout)=&mut self.layout { layout.pulse_activity=None; }
+         self.windows.review_scroll_hit(None);
+         self.chrome.cancel_drag();
+         if self.desired_editing {
+@@ -1402,6 +1504,7 @@ impl<S: Surfaces> Hud<S> {
+             .pause_cause
+             .filter(|_| *state == PillState::Paused && !self.retired);
+         let repaint = self.chrome.panel_status(cause, passive.is_some()) || repaint;
++        if let Some(b)=&self.renderer.mcp_badge {self.chrome.pulse_recent(b.recent(),b.ready());}
+         let compact = self.chrome.compact;
+         if compact && repaint {
+             self.pill = Some(self.chrome.draw(
+@@ -1447,6 +1550,10 @@ impl<S: Surfaces> Hud<S> {
+                 state,
+                 &mut self.renderer.fonts,
+             )?;
++            if layout.pulse_compact {
++                layout.pulse_expanded=self.chrome.view.is_some();
++                layout.pulse_panel_above=self.chrome.view.as_ref().is_some_and(|v|v.bounds.y < layout.bounds.y);
++            }
+             let mut draft;
+             let text = match state {
+                 PillState::Editing => {
+@@ -1495,7 +1602,7 @@ impl<S: Surfaces> Hud<S> {
+             let pill_input = self
+                 .chrome
+                 .input(layout)
+-                .filter(|_| *state != PillState::Terminated)
++                .filter(|_| *state != PillState::Terminated || self.chrome.free_drag)
+                 .map(|rect| InputShape {
+                     rect,
+                     radius_px: if compact { 0 } else { layout.radius() },
+@@ -1594,6 +1701,11 @@ impl<S: Surfaces> Hud<S> {
+                 // A disappearing focus target must never swallow Stop.
+                 let result = self.finish_edit();
+                 self.events.send(event);
++                if let Some(badge) = &self.renderer.mcp_badge {
++                    // Stop is dispatched FIRST; failure to write an advisory
++                    // bridge lease never prevents physical stopping.
++                    let _ = badge.revoke_old_lease();
++                }
+                 return result.map(drop);
+             }
+             OverlayEvent::BeginEdit if self.desired_editing => return Ok(()),
+@@ -1685,10 +1797,35 @@ impl<S: Surfaces> Hud<S> {
+         {
+             return Ok(());
+         }
++        // Start after Stop is a separate intentional physical action. A
++        // stale or synthetic event cannot reactivate native authority.
++        if *state == PillState::Terminated
++            && self.chrome.free_drag
++            && source == InputSource::Physical
++            && self.context.presentation == HudPresentation::None
++            && self
++                .pill_presented_instant
++                .is_some_and(|p| captured_at >= p + LAYOUT_SETTLE)
++            && layout.status.contains(point.0, point.1)
++        {
++            if self
++                .renderer
++                .mcp_badge
++                .as_ref()
++                .is_some_and(|b| b.revoke_old_lease())
++            {
++                self.chrome.cancel_drag();
++                self.chrome.close();
++                self.shared.actions.send(PanelAction::Resume);
++            }
++            return Ok(());
++        }
+         if let Some(event) = event {
+             self.emit(event)?;
+         } else if source == InputSource::Physical
+-            && Chrome::allows_panel(state, &self.context.presentation)
++            && self
++                .chrome
++                .allows_local_panel(state, &self.context.presentation)
+         {
+             self.chrome
+                 .body_press(layout, point, press, &self.options.skin);
+@@ -1706,6 +1843,14 @@ impl<S: Surfaces> Hud<S> {
+         let now = Instant::now();
+         let countdown = state.countdown(now);
+         let mut repaint = retired || self.countdown != countdown;
++        if state == PillState::Ready
++            && let Some(badge) = &mut self.renderer.mcp_badge
++        {
++            if badge.changed() {
++                self.chrome.pulse_recent(badge.recent(),badge.ready());
++                repaint = true;
++            }
++        }
+         if let PillState::Reviewing(prompt) = &state
+             && now >= prompt.deadline
+             && self.expired_presentation != Some(prompt.presentation_id)
+@@ -1717,6 +1862,11 @@ impl<S: Surfaces> Hud<S> {
+         // Input coordinates are local to the bitmap visible at collection.
+         // Commit any DPI/dock change once, after resolving this whole batch.
+         let mut redraw = false;
++        if self.pulse_preview_until.is_some_and(|until| now>=until) {
++            self.pulse_preview_until=None;
++            self.pulse_preview_text=None;
++            redraw=true;
++        }
+         // Focus loss or display replacement invalidates the remaining hits.
+         // Still resolve queued Stop presses against the frame that showed them.
+         let mut active = self.mapped
+@@ -1725,8 +1875,10 @@ impl<S: Surfaces> Hud<S> {
+             && self.hidden == 0
+             && self.pill_presented_instant.is_some()
+             && self.displayed == Some(self.layout.as_ref().unwrap().interactive(&state));
++        let was_panel_open = self.chrome.open;
+         let panel_gen = self.chrome.panel_gen;
+         let drag_position = self.chrome.drag_position();
++        let free_position = self.chrome.free_position();
+         let hovered = self.chrome.motion.hovered;
+         let mut committed_candidate = false;
+         let mut inputs = inputs.into_iter().peekable();
+@@ -1786,7 +1938,9 @@ impl<S: Surfaces> Hud<S> {
+                 }
+                 _ if self.hidden != 0 => {}
+                 UiInput::Press(x, y)
+-                    if Chrome::allows_panel(&state, &self.context.presentation) =>
++                    if self
++                        .chrome
++                        .allows_local_panel(&state, &self.context.presentation) =>
+                 {
+                     let local = self.layout.as_ref().unwrap().local_point((x, y));
+                     self.click(
+@@ -1800,7 +1954,9 @@ impl<S: Surfaces> Hud<S> {
+                 }
+                 UiInput::PillClick(x, y)
+                     if !self.chrome.compact
+-                        && Chrome::allows_panel(&state, &self.context.presentation) =>
++                        && self
++                            .chrome
++                            .allows_local_panel(&state, &self.context.presentation) =>
+                 {
+                     // Layer-shell can operate ordinary controls but cannot attest a decision.
+                     let layout = self.layout.as_ref().unwrap();
+@@ -1836,7 +1992,11 @@ impl<S: Surfaces> Hud<S> {
+                 _ if !active => {}
+                 UiInput::PanelClick(x, y) if self.last_panel_gen == Some(panel_gen) => {
+                     if let Some(action) = self.chrome.panel_click(x, y) {
++                        let stopping = action == PanelAction::Stop;
+                         self.shared.actions.send(action);
++                        if stopping && let Some(badge) = &self.renderer.mcp_badge {
++                            let _ = badge.revoke_old_lease();
++                        }
+                     }
+                 }
+                 UiInput::PanelScroll(rows) => repaint |= self.chrome.panel_scroll(rows),
+@@ -1856,20 +2016,36 @@ impl<S: Surfaces> Hud<S> {
+                     repaint |= self.chrome.hover(layout, None);
+                 }
+                 UiInput::TogglePanel
+-                    if Chrome::allows_panel(&state, &self.context.presentation) =>
++                    if self
++                        .chrome
++                        .allows_local_panel(&state, &self.context.presentation) =>
+                 {
+                     self.chrome.toggle(&self.options.skin);
+                     repaint = true;
+                 }
+                 UiInput::Motion(x, y) | UiInput::Release(x, y)
+-                    if Chrome::allows_panel(&state, &self.context.presentation) =>
++                    if self
++                        .chrome
++                        .allows_local_panel(&state, &self.context.presentation) =>
+                 {
+                     self.chrome
+                         .hover(self.layout.as_ref().unwrap(), Some((x, y)));
++                    let before = self.chrome.free_position();
+                     if let Some(anchor) = self.chrome.pointer(&input, &mut self.options) {
+                         self.shared.actions.send(PanelAction::SetHudAnchor(anchor));
+                         repaint = true;
+                     }
++                    if self.chrome.free_drag
++                        && !self.chrome.compact
++                        && (self.chrome.drag_position().is_some()
++                            || self.chrome.free_position() != before)
++                        && let Some(m) = Self::pulse_display_at(&self.renderer.displays, (x, y))
++                        && self.options.monitor_id.as_deref() != Some(m.id.as_str())
++                    {
++                        // Apply after the batch, so old Stop presses still use the old geometry.
++                        self.options.monitor_id = Some(m.id.clone());
++                        redraw = true;
++                    }
+                 }
+                 UiInput::Escape if self.chrome.open || self.chrome.dragging() => {
+                     self.chrome.cancel_drag();
+@@ -1918,12 +2094,15 @@ impl<S: Surfaces> Hud<S> {
+         }
+         repaint |= self.last_panel_gen != Some(self.chrome.panel_gen);
+         repaint |= hovered != self.chrome.motion.hovered;
+-        repaint |= !self.chrome.compact && drag_position != self.chrome.drag_position();
++        repaint |= !self.chrome.compact
++            && (drag_position != self.chrome.drag_position()
++                || free_position != self.chrome.free_position());
+         // A redraw can displace another Stop after this batch has drained.
+         for prior in &mut self.prior_stops {
+             prior.drained = true;
+         }
+         self.prior_stops.retain(|p| !p.drained || now < p.expires);
++        if self.chrome.free_drag && was_panel_open != self.chrome.open && matches!(state,PillState::Ready|PillState::Terminated) { redraw=true; }
+         if redraw {
+             return self.present(self.scene.clone().unwrap(), false);
+         }
+@@ -1994,6 +2173,12 @@ impl<S: Surfaces> Hud<S> {
+             );
+         }
+         if self.hidden == 0 {
++            if let Some(until_activity)=self.pulse_preview_until { until(until_activity); }
++            if scene.pill == PillState::Ready && self.renderer.mcp_badge.is_some() {
++                // Paint a changed advisory status without polling the filesystem
++                // on the native input or confirmation thread.
++                until(now + Duration::from_secs(1));
++            }
+             if self.pending_remap || self.deferred {
+                 until(now + FRAME);
+             }
+diff --git a/src/overlay/native/chrome.rs b/src/overlay/native/chrome.rs
+index 87f51e6..cb96923 100644
+--- a/src/overlay/native/chrome.rs
++++ b/src/overlay/native/chrome.rs
+@@ -29,6 +29,8 @@ pub(in crate::overlay) struct Chrome {
+     available: Vec<SkinId>,
+     drag: Option<Drag>,
+     pill_docked: bool,
++    pub(super) free_drag: bool,
++    free_position: Option<(i32, i32)>,
+ }
+ 
+ impl Chrome {
+@@ -197,6 +199,14 @@ impl Chrome {
+         self.drag.as_ref().and_then(|d| d.position)
+     }
+ 
++    pub fn free_position(&self) -> Option<(i32, i32)> {
++        self.free_position
++    }
++
++    pub fn reset_free_position(&mut self) {
++        self.free_position = None;
++    }
++
+     pub fn cancel_drag(&mut self) {
+         self.drag = None;
+         self.panel.cancel_drag();
+@@ -207,7 +217,7 @@ impl Chrome {
+             layout.place_pill(
+                 options.top_offset,
+                 self.pill_docked.then_some(options.anchor),
+-                self.drag_position(),
++                self.drag_position().or(self.free_position),
+             );
+         }
+     }
+@@ -219,7 +229,15 @@ impl Chrome {
+         ) && !matches!(presentation, HudPresentation::Trusted(_))
+     }
+ 
++    pub fn allows_local_panel(&self, state: &PillState, presentation: &HudPresentation) -> bool {
++        Self::allows_panel(state, presentation)
++            || (self.free_drag
++                && *state == PillState::Terminated
++                && !matches!(presentation, HudPresentation::Trusted(_)))
++    }
++
+     pub fn resolved_style(&self, style: HudStyle) -> HudStyle {
++        if self.free_drag {return HudStyle::Pill;}
+         // A hidden tray-only surface or a tucked helmet cannot convey REC.
+         // Remember the configured style for the instant recording ends.
+         if self.model.recording.is_active() {
+@@ -265,7 +283,7 @@ impl Chrome {
+         }
+         self.compact = compact;
+         self.visible = visible;
+-        if !Self::allows_panel(state, presentation) {
++        if !self.allows_local_panel(state, presentation) {
+             self.cancel_drag();
+             self.close();
+         }
+@@ -343,7 +361,8 @@ impl Chrome {
+             drag.position = Some((x.saturating_sub(drag.grab.0), y.saturating_sub(drag.grab.1)));
+         }
+         let h = drag.host;
+-        let moved = drag.position.is_some();
++        let position = drag.position;
++        let moved = position.is_some();
+         if moved {
+             self.close();
+         }
+@@ -355,6 +374,12 @@ impl Chrome {
+             self.toggle(&options.skin);
+             return None;
+         }
++        if self.free_drag && !self.compact {
++            // The native layout clamps this to the current display work area.
++            // Preserve the exact physical drop rather than snapping to an edge.
++            self.free_position = position;
++            return None;
++        }
+         self.pill_docked |= !self.compact;
+         let left = x < h.x.saturating_add_unsigned(h.width / 2);
+         let anchors = if left {
+@@ -367,6 +392,13 @@ impl Chrome {
+         Some(options.anchor)
+     }
+ 
++    pub(super) fn pulse_recent(&mut self, recent: bool, ready: bool) {
++        if self.panel.pulse_recent != recent || self.panel.pulse_health != ready {
++            self.panel.pulse_recent = recent;self.panel.pulse_health=ready;
++            self.invalidate();
++        }
++    }
++
+     pub fn ensure_panel_view(
+         &mut self,
+         layout: &PillLayout,
+@@ -378,6 +410,7 @@ impl Chrome {
+             return Ok(());
+         }
+         self.hover_changed = false;
++        self.panel.pulse_mode = self.free_drag;
+         let mut model = self.model.clone();
+         use crate::control::SessionState;
+         // Keep the action strip and pause reason on the same frame, even
+diff --git a/src/overlay/native/tests.rs b/src/overlay/native/tests.rs
+index b75642e..3285620 100644
+--- a/src/overlay/native/tests.rs
++++ b/src/overlay/native/tests.rs
+@@ -1537,6 +1537,138 @@ fn wayland_ready_pill_drag_snaps_once_and_stop_tracks_the_visible_pill() {
+     assert!(events.next().now_or_never().is_none());
+ }
+ 
++#[test]
++fn pulse_ready_drag_stays_at_exact_drop_and_stop_still_works() {
++    let mut hud = live_on(1280, 96);
++    hud.chrome.free_drag = true;
++    hud.windows.dock.as_mut().unwrap().height = 720;
++    show(&mut hud, PillState::Ready);
++    let initial = hud.windows.pill_bounds.unwrap();
++    let mut actions = hud.shared.actions.stream();
++    let mut events = hud.events.stream();
++    // Release in the interior in the same event batch: no docking event.
++    hud.windows.inputs = vec![
++        UiInput::PillPress(603, 40),
++        UiInput::Motion(708, 177),
++        UiInput::Release(708, 177),
++    ];
++    hud.poll().unwrap();
++    let dropped = hud.windows.pill_bounds.unwrap();
++    assert_eq!((dropped.x, dropped.y), (initial.x + 105, initial.y + 137));
++    assert!(actions.next().now_or_never().is_none());
++    show(&mut hud, PillState::Running);
++    assert_eq!(hud.windows.pill_bounds.unwrap().x, dropped.x);
++    assert_eq!(hud.windows.pill_bounds.unwrap().y, dropped.y);
++    let (x, y) = center(hud.displayed.unwrap().stop.unwrap().1);
++    hud.windows.inputs = vec![UiInput::PillPress(x, y)];
++    hud.poll().unwrap();
++    assert_eq!(
++        events.next().now_or_never().unwrap().unwrap().unwrap(),
++        OverlayEvent::StopClicked
++    );
++}
++
++#[test]
++fn pulse_free_drop_clamps_to_visible_work_area() {
++    let mut hud = live_on(1280, 96);
++    hud.chrome.free_drag = true;
++    hud.windows.dock.as_mut().unwrap().height = 720;
++    show(&mut hud, PillState::Ready);
++    hud.windows.inputs = vec![
++        UiInput::PillPress(603, 40),
++        UiInput::Motion(2500, 2000),
++        UiInput::Release(2500, 2000),
++    ];
++    hud.poll().unwrap();
++    let b = hud.windows.pill_bounds.unwrap();
++    assert_eq!(b.x + b.width as i32, 1280);
++    assert_eq!(b.y + b.height as i32, 720);
++}
++
++#[tokio::test(start_paused = true)]
++async fn pulse_start_after_stop_is_physical_and_fresh_only() {
++    let mut hud = live_on(1280, 96);
++    hud.chrome.free_drag = true;
++    hud.renderer.mcp_badge = Some(super::super::mcp_badge::McpBadge::fixture(true));
++    show(&mut hud, PillState::Terminated);
++    let mut actions = hud.shared.actions.stream();
++    let (x, y) = center(hud.layout.as_ref().unwrap().status);
++    let t = Instant::now();
++    hud.windows
++        .inputs
++        .push(UiInput::Click(x, y, InputSource::Physical, t));
++    hud.poll().unwrap();
++    assert!(actions.next().now_or_never().is_none());
++    tokio::time::advance(LAYOUT_SETTLE + Duration::from_millis(1)).await;
++    hud.windows
++        .inputs
++        .push(UiInput::Click(x, y, InputSource::Synthetic, Instant::now()));
++    hud.poll().unwrap();
++    assert!(actions.next().now_or_never().is_none());
++    hud.windows
++        .inputs
++        .push(UiInput::Click(x, y, InputSource::Physical, Instant::now()));
++    hud.poll().unwrap();
++    assert_eq!(
++        actions.next().now_or_never(),
++        Some(Some(PanelAction::Resume))
++    );
++}
++
++#[test]
++fn pulse_drag_to_second_display_and_remove_it() {
++    let mut hud = live_on(1280, 96);
++    hud.chrome.free_drag = true;
++    let a = Rect {
++        x: 0,
++        y: 0,
++        width: 1280,
++        height: 720,
++    };
++    let b = Rect {
++        x: 1280,
++        y: 0,
++        width: 1024,
++        height: 768,
++    };
++    hud.windows.monitors = vec![
++        crate::desktop::MonitorInfo {
++            id: "primary".into(),
++            bounds: a,
++            scale_factor: 1.,
++            primary: true,
++            work_area: Some(a),
++        },
++        crate::desktop::MonitorInfo {
++            id: "secondary".into(),
++            bounds: b,
++            scale_factor: 1.,
++            primary: false,
++            work_area: Some(b),
++        },
++    ];
++    show(&mut hud, PillState::Ready);
++    let initial = hud.windows.pill_bounds.unwrap();
++    let (x, y) = (initial.x + 60, initial.y + 20);
++    hud.windows.inputs = vec![
++        UiInput::PillPress(x, y),
++        UiInput::Motion(1600, 300),
++        UiInput::Release(1600, 300),
++    ];
++    hud.poll().unwrap();
++    let dropped = hud.windows.pill_bounds.unwrap();
++    assert_eq!(hud.dock_id, "secondary");
++    assert!(b.contains(dropped.x, dropped.y));
++    assert!(dropped.x + dropped.width as i32 <= b.x + b.width as i32);
++    hud.windows.monitors.pop();
++    hud.windows.inputs.push(UiInput::Redraw);
++    hud.poll().unwrap();
++    let restored = hud.windows.pill_bounds.unwrap();
++    assert_eq!(hud.dock_id, "primary");
++    assert!(a.contains(restored.x, restored.y));
++    assert!(restored.x + restored.width as i32 <= a.width as i32);
++}
++
+ #[test]
+ fn pill_body_waits_for_release_and_latches_the_scaled_drag_threshold() {
+     let mut hud = live_on(1200, 192);
+@@ -3215,3 +3347,94 @@ async fn a_long_request_scrolls_without_moving_actions_or_the_uplink_name() {
+     let bottom = before.height() as usize;
+     assert!(rows(&before, bottom - 50, bottom) == rows(after, bottom - 50, bottom));
+ }
++
++#[test]
++fn pulse_action_label_moves_into_island_and_expires() {
++    let mut hud=live_on(960,96);
++    hud.renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(true));
++    hud.chrome.free_drag=true;
++    let mut s=scene(PillState::Ready);
++    hud.present_context(s.clone(),Some(HudContext::default())).unwrap();
++    let idle=hud.layout.as_ref().unwrap().clone();
++    s.revision+=1;
++    s.shapes.push(OverlayShape::Label{at:NormPoint{x:0.5,y:0.5},text:"Cuộn để xem START".into()});
++    let annotation=HudContext{annotation_notice:Some("Cuộn để xem START".into()),..Default::default()};
++    hud.present_context(s.clone(),Some(annotation.clone())).unwrap();
++    let shown=hud.layout.as_ref().unwrap();
++    assert_eq!(shown.pulse_activity.as_deref(),Some("Cuộn để xem START"));
++    assert!(shown.bounds.width>idle.bounds.width);
++    assert_eq!(shown.stop.unwrap().width,idle.stop.unwrap().width);
++    assert!(shown.status.x+shown.status.width as i32<=shown.editor.unwrap().x);
++    // The annotation text is no longer painted on the independent canvas.
++    assert!(!has_marks(hud.windows.canvas.as_ref().unwrap()));
++    hud.pulse_preview_until=Some(Instant::now()-Duration::from_millis(1));
++    hud.poll().unwrap();
++    let expired=hud.layout.as_ref().unwrap();
++    assert!(expired.pulse_activity.is_none());
++    assert_eq!(expired.bounds.width,idle.bounds.width);
++    hud.relayout().unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++    // A fresh scene is allowed to show a new preview; a pause clears it.
++    s.revision+=1;
++    hud.present_context(s.clone(),Some(annotation)).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_some());
++    s.pill=PillState::Paused;
++    hud.present_context(s.clone(),Some(HudContext::default())).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++    s.pill=PillState::Ready;
++    hud.present_context(s,Some(HudContext::default())).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++}
++
++#[test]
++fn pulse_activity_sanitizes_and_bounds_advisory_text() {
++    let text=sanitize_pulse_label(&format!("  Cuộn  {}   {}",'\u{202e}',"a".repeat(300))).unwrap();
++    assert!(!text.contains('\u{202e}'));
++    assert!(text.starts_with("Cuộn "));
++    assert!(text.chars().count()<=96);
++}
++
++#[test]
++fn pulse_annotation_running_to_ready_keeps_notice_until_expiry() {
++    let mut hud=live_on(960,96);
++    hud.renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(true));
++    hud.chrome.free_drag=true;
++    let context=HudContext{generation_id:7,..Default::default()};
++    let mut s=scene(PillState::Ready);
++    hud.present_context(s.clone(),Some(context.clone())).unwrap();
++    let idle=hud.layout.as_ref().unwrap().clone();
++    s.pill=PillState::Running;
++    s.revision+=1;
++    s.shapes.push(OverlayShape::Label{at:NormPoint{x:0.5,y:0.5},text:"Đang kiểm tra giao diện".into()});
++    let annotate=HudContext{annotation_notice:Some("Đang kiểm tra giao diện".into()),..context.clone()};
++    hud.present_context(s.clone(),Some(annotate)).unwrap();
++    let busy=hud.layout.as_ref().unwrap();
++    assert_eq!(busy.pulse_activity.as_deref(),Some("Đang kiểm tra giao diện"));
++    assert!(busy.bounds.width>idle.bounds.width);
++    assert_eq!(busy.stop.unwrap().width,idle.stop.unwrap().width);
++    assert_eq!(hud.scene.as_ref().unwrap().pill,PillState::Running);
++    let deadline=hud.pulse_preview_until.unwrap();
++    s.pill=PillState::Ready;
++    hud.present_context(s.clone(),Some(context.clone())).unwrap();
++    assert_eq!(hud.layout.as_ref().unwrap().pulse_activity.as_deref(),Some("Đang kiểm tra giao diện"));
++    assert_eq!(hud.pulse_preview_until,Some(deadline));
++    // A real action has no advisory annotation metadata.
++    s.pill=PillState::Running;
++    hud.present_context(s.clone(),Some(context.clone())).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++    s.pill=PillState::Ready;
++    hud.present_context(s.clone(),Some(context.clone())).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++    // New annotation followed by local Stop must not revive old text.
++    s.pill=PillState::Running;
++    s.revision+=1;
++    let annotate=HudContext{annotation_notice:Some("Một nhãn mới".into()),..context.clone()};
++    hud.present_context(s.clone(),Some(annotate)).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_some());
++    s.pill=PillState::Terminated;
++    hud.present_context(s.clone(),Some(HudContext{generation_id:8,..Default::default()})).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++    s.pill=PillState::Ready;
++    hud.present_context(s,Some(HudContext{generation_id:9,..Default::default()})).unwrap();
++    assert!(hud.layout.as_ref().unwrap().pulse_activity.is_none());
++}
+diff --git a/src/overlay/panel/mod.rs b/src/overlay/panel/mod.rs
+index d3feb0c..08653c2 100644
+--- a/src/overlay/panel/mod.rs
++++ b/src/overlay/panel/mod.rs
+@@ -8,10 +8,24 @@ use crate::{
+ };
+ 
+ mod render;
++pub(in crate::overlay) mod pulse_text;
+ pub use render::render;
+ 
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub enum PulseCommand {
++    Connect,
++    Disconnect,
++    Credentials,
++    OpenInbox,
++    OpenPlugins,
++    ExportPlugin,
++    ForgetKey,
++    ToggleStartup,
++}
++
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum PanelAction {
++    Pulse(PulseCommand),
+     TogglePanel,
+     OpenConsole,
+     Pause,
+@@ -83,7 +97,7 @@ impl QuickPanel {
+ 
+     pub fn tray_tooltip(&self) -> String {
+         let catalog = I18nCatalog::new(self.settings.locale);
+-        let mut parts = vec![self.status_label(), self.route()];
++        let mut parts = vec!["Pulsar", self.status_label(), self.route()];
+         let rec;
+         if self.recording.is_active() {
+             rec = catalog
+@@ -122,6 +136,9 @@ impl QuickPanel {
+ /// Navigation stays with the surface. Only Action crosses the command boundary.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum PanelTarget {
++    PulseConnection,
++    PulseTools,
++    PulseAdvanced,
+     Mode,
+     Pacing,
+     Language,
+@@ -177,6 +194,11 @@ impl Scrollbar {
+ 
+ #[derive(Default)]
+ pub(super) struct Popover {
++    /// Presentation-only flag set by the verified local Pulse bridge.
++    pub(super) pulse_mode: bool,
++    pub(super) pulse_recent: bool,
++    pub(super) pulse_health: bool,
++    return_to_advanced: bool,
+     // In a picker, retain the main sheet's top edge and scroll position.
+     picker: Option<(PanelTarget, i32, u32)>,
+     offset: u32,
+@@ -193,6 +215,7 @@ pub(super) struct Popover {
+ impl Popover {
+     pub fn reset(&mut self) {
+         self.picker = None;
++        self.return_to_advanced=false;
+         self.offset = 0;
+         self.hovered = None;
+         self.cancel_drag();
+@@ -218,8 +241,17 @@ impl Popover {
+         };
+         self.hovered = None;
+         self.dragging = None;
+-        if let Some((_, _, offset)) = self.picker.take() {
++        if let Some((picker, y, offset)) = self.picker.take() {
+             self.offset = offset;
++            if self.pulse_mode && picker==PanelTarget::PulseAdvanced && matches!(target,PanelTarget::Mode|PanelTarget::Pacing|PanelTarget::Language|PanelTarget::Skin) {
++                self.picker=Some((target.clone(),y,offset));
++                self.return_to_advanced=true;
++                self.offset=0;
++            } else if self.return_to_advanced {
++                self.return_to_advanced=false;
++                self.picker=Some((PanelTarget::PulseAdvanced,y,0));
++                self.offset=0;
++            }
+         } else if !matches!(target, PanelTarget::Action(_)) {
+             self.picker = Some((target.clone(), view.bounds.y, self.offset));
+             self.offset = 0;
+@@ -309,6 +341,48 @@ mod tests {
+         action
+     }
+ 
++    #[test]
++    fn pulse_native_tabs_are_local_until_explicit_action() {
++        let mut fonts=font_system();let mut q=QuickPanel::default();q.settings.locale=Locale::Vi;
++        let anchor=Rect{width:336,height:44,..PILL};
++        let mut pop=Popover{pulse_mode:true,pulse_recent:true,pulse_health:true,..Default::default()};
++        let mut draw=|p:&mut Popover|p.render(&q,HudStyle::Pill,anchor,SCREEN,1.,&mut fonts).unwrap();
++        let main=draw(&mut pop);
++        assert_eq!(main.bounds.y,anchor.y+anchor.height as i32);
++        assert_eq!(main.bounds.width,anchor.width);
++        // The verified native pill provides Stop in Ready; active panels
++        // retain the extra safety strip. No action is emitted by a tab.
++        assert!(main.targets().all(|(_,t)|!matches!(t,Action(Pulse(_)))));
++        for (tab,action) in [
++            (PulseConnection,PulseCommand::Connect),
++            (PulseTools,PulseCommand::OpenInbox),
++        ]{
++            let root=draw(&mut pop);
++            assert_eq!(activate(&mut pop,&root,tab),None);
++            let page=draw(&mut pop);
++            assert_eq!(activate(&mut pop,&page,Action(Pulse(action.clone()))),Some(Pulse(action)));
++            assert!(draw(&mut pop).targets().any(|(_,t)|*t==PulseConnection));
++        }
++        let root=draw(&mut pop);activate(&mut pop,&root,PulseAdvanced);
++        let advanced=draw(&mut pop);activate(&mut pop,&advanced,Mode);
++        let mode=draw(&mut pop);assert_eq!(activate(&mut pop,&mode,Action(SetMode(ExecutionMode::Guide))),Some(SetMode(ExecutionMode::Guide)));
++        let advanced=draw(&mut pop);assert!(advanced.targets().any(|(_,t)|*t==Mode));
++    }
++    #[test]
++    fn pulse_panel_never_covers_anchor_at_monitor_edges() {
++        let mut fonts=font_system();let q=QuickPanel::default();
++        for scale in [1.,1.5,2.]{
++            for y in [SCREEN.y+10,SCREEN.y+SCREEN.height as i32-100] {
++                let anchor=Rect{x:SCREEN.x+4,y,width:(336.*scale)as u32,height:(44.*scale)as u32};
++                let mut pop=Popover{pulse_mode:true,..Default::default()};
++                let p=pop.render(&q,HudStyle::Pill,anchor,SCREEN,scale,&mut fonts).unwrap();
++                assert!(p.bounds.y>=anchor.y+anchor.height as i32 || p.bounds.y+p.bounds.height as i32<=anchor.y);
++                assert!(SCREEN.contains(p.bounds.x,p.bounds.y));
++                assert!(SCREEN.contains(p.bounds.x+p.bounds.width as i32-1,p.bounds.y+p.bounds.height as i32-1));
++            }
++        }
++    }
++
+     #[test]
+     fn session_and_tray_share_the_busy_gate_and_exact_trace() {
+         let session_id = uuid::Uuid::from_u128(39);
+diff --git a/src/overlay/panel/render.rs b/src/overlay/panel/render.rs
+index 13a5eb4..1bdea81 100644
+--- a/src/overlay/panel/render.rs
++++ b/src/overlay/panel/render.rs
+@@ -320,7 +320,7 @@ impl Sheet<'_> {
+         let disclosure = matches!(
+             target,
+             Some(
+-                PanelTarget::Mode | PanelTarget::Pacing | PanelTarget::Language | PanelTarget::Skin
++                PanelTarget::Mode | PanelTarget::Pacing | PanelTarget::Language | PanelTarget::Skin | PanelTarget::PulseConnection | PanelTarget::PulseTools | PanelTarget::PulseAdvanced
+             )
+         );
+         let x = if back { 44. } else { 24. };
+@@ -391,7 +391,11 @@ impl Sheet<'_> {
+         );
+         let quit_left = self.right - quit.width - 16.;
+         let console = self.label(
+-            self.locale.text(MsgKey::PanelOpenConsole),
++            if std::env::var_os("WAI_MCP_STATUS_FILE").is_some() {
++                if self.locale.locale == crate::i18n::Locale::Vi { "Kết nối" } else { "Connection" }
++            } else {
++                self.locale.text(MsgKey::PanelOpenConsole)
++            },
+             Type::Value,
+             quit_left - 44.,
+         );
+@@ -410,6 +414,58 @@ impl Sheet<'_> {
+         self.y += h;
+     }
+ 
++    fn pulse_main(&mut self, model: &QuickPanel, recent: bool, ready: bool) {
++        use PanelTarget::*;
++        let locale=self.locale.locale;
++        let tx=|v: &'static str,e: &'static str| super::pulse_text::label(locale,v,e);
++        self.y += 5.;
++        let width=(self.width-36.)/2.;
++        for (index,(label,target)) in [
++            (tx("Kết nối","Connect"),PulseConnection),
++            (tx("Tiện ích","Tools"),PulseTools),
++        ].into_iter().enumerate() {
++            let x=16.+(width+4.)*index as f32;
++            self.add([x,self.y,width,38.],Content::Target(target,true));
++            let l=self.label(label,Type::Value,width-8.);
++            let left=x+(width-l.width)/2.;
++            self.text(l,left,self.y+9.,INK);
++        }
++        self.y+=43.;
++        self.row("Tunnel",Some(if ready {tx("Sẵn sàng","Ready")}else{tx("Chưa sẵn sàng","Not ready")}),None,false,None);
++        self.row(tx("MCP","MCP"),Some(if recent {tx("Có phản hồi","Recently seen")}else{tx("Đang chờ","Standby")}),None,false,None);
++        self.row(self.locale.text(MsgKey::PanelLanguage),Some(self.locale.locale.native_name()),Some(Language),false,None);
++        if model.permission_pending {
++            self.row(self.locale.text(MsgKey::PanelOpenPerm),None,Some(Action(PanelAction::ShowAgentPermission)),false,None);
++        }
++        self.row(tx("Điều khiển nâng cao","Advanced controls"),None,Some(PulseAdvanced),false,None);
++    }
++
++    fn pulse_choices(&mut self,model:&QuickPanel,picker:&PanelTarget,style:HudStyle,last:HudStyle) {
++        use PanelTarget::*;
++        use PulseCommand::*;
++        let locale=self.locale.locale;
++        let tx=|v: &'static str,e: &'static str| super::pulse_text::label(locale,v,e);
++        let actions: &[(&str,PulseCommand)] = match picker {
++            PulseConnection => &[
++                (tx("Kết nối bằng khóa đã lưu","Connect saved tunnel"),Connect),
++                (tx("Ngắt Tunnel","Disconnect tunnel"),Disconnect),
++                (tx("Đổi Tunnel ID / khóa","Edit tunnel ID / key"),Credentials),
++                (tx("Quên khóa đã lưu","Forget saved key"),ForgetKey),
++            ],
++            PulseTools => &[
++                (tx("Mở hộp nhận tệp","Open Inbox"),OpenInbox),
++                (tx("Xuất ZIP plugin","Export plugin ZIP"),ExportPlugin),
++                (tx("Mở ChatGPT Plugins","Open ChatGPT Plugins"),OpenPlugins),
++                (tx("Quản lý khởi động Windows","Windows startup folder"),ToggleStartup),
++            ],
++            PulseAdvanced => { self.main(model,style,last);return; },
++            _=>return,
++        };
++        for (label,command) in actions {
++            self.row(label,None,Some(Action(PanelAction::Pulse(command.clone()))),false,None);
++        }
++    }
++
+     fn main(&mut self, model: &QuickPanel, style: HudStyle, last_visible: HudStyle) {
+         use PanelTarget::*;
+         let l = self.locale;
+@@ -483,13 +539,14 @@ impl Sheet<'_> {
+         } else {
+             (MsgKey::PanelTrayOnly, HudStyle::TrayOnly)
+         };
++        if !std::env::var_os("WAI_MCP_STATUS_FILE").is_some() {
+         self.row(
+             l.text(key),
+             (style == HudStyle::TrayOnly).then(|| l.text(MsgKey::TuiOff)),
+             Some(Action(PanelAction::SetHudStyle(style))),
+             false,
+             None,
+-        );
++        );        }
+         self.row(
+             l.text(MsgKey::PanelResetSession),
+             None,
+@@ -643,7 +700,7 @@ impl Popover {
+         let labels = strip(model)
+             .map(|(key, _, _)| Label::shape(fonts, locale.text(key), Type::Value, 384., s));
+         let natural = 48. + labels.iter().map(|label| label.width + 32.).sum::<f32>();
+-        let width = px(natural.clamp(336., 384.)).min(host.width);
++        let width = if self.pulse_mode { anchor.width.max(px(336.)).min(host.width) } else { px(natural.clamp(336., 384.)).min(host.width) };
+         let mut sheet = Sheet {
+             fonts,
+             locale,
+@@ -662,6 +719,10 @@ impl Popover {
+                 false,
+                 None,
+             );
++        } else if self.pulse_mode && matches!(model.state(),SessionState::Ready|SessionState::Terminated) {
++            // The pill itself already displays state and Stop/Start; don't duplicate
++            // a large status header or voice strip on the resting Island.
++            sheet.y=4.;
+         } else {
+             sheet.header(model);
+             sheet.immediate(model, labels);
+@@ -671,7 +732,9 @@ impl Popover {
+         let mut bounds;
+         loop {
+             if let Some((picker, _, _)) = &self.picker {
+-                sheet.choices(model, picker, self.skin_notice);
++                if self.pulse_mode && matches!(picker,PanelTarget::PulseConnection|PanelTarget::PulseTools|PanelTarget::PulseAdvanced) {
++                    sheet.pulse_choices(model,picker,style,self.last_visible);
++                } else { sheet.choices(model, picker, self.skin_notice); }
+             } else {
+                 for (key, ink) in [
+                     self.pause_cause.map(|cause| (cause.message_key(), PAUSE)),
+@@ -686,14 +749,27 @@ impl Popover {
+                     sheet.y = y + label.height + 2.;
+                     sheet.text(label, 24., y, ink);
+                 }
+-                sheet.main(model, style, self.last_visible);
++                if self.pulse_mode { sheet.pulse_main(model,self.pulse_recent,self.pulse_health); } else { sheet.main(model, style, self.last_visible); }
+             }
+             let height = px(sheet.y + 16.);
+             bounds = position(style, anchor, host, width, height, s);
+-            if let Some((_, old_y, _)) = self.picker {
++            if self.pulse_mode && style==HudStyle::Pill {
++                let bottom=host.y.saturating_add_unsigned(host.height);
++                let below=anchor.y.saturating_add_unsigned(anchor.height);
++                let lower=bottom.saturating_sub(below).max(0) as u32;
++                let upper=anchor.y.saturating_sub(host.y).max(0) as u32;
++                if lower>=height || lower>=upper {
++                    bounds.y=below.min(bottom-1);
++                    bounds.height=height.min(lower.max(1));
++                } else {
++                    bounds.height=height.min(upper.max(1));
++                    bounds.y=anchor.y.saturating_sub_unsigned(bounds.height);
++                }
++            }
++            if let Some((_, old_y, _)) = self.picker.as_ref().filter(|_| !self.pulse_mode) {
+                 let bottom = host.y + host.height as i32;
+                 let min_height = px(128.).min(bounds.height);
+-                bounds.y = old_y.clamp(host.y, bottom - min_height as i32);
++                bounds.y = (*old_y).clamp(host.y, bottom - min_height as i32);
+                 bounds.height = bounds.height.min((bottom - bounds.y) as u32);
+             }
+             if bounds.height >= height || sheet.right < sheet.width - 16. {
+@@ -714,7 +790,14 @@ impl Popover {
+             hits: Vec::new(),
+             scroll: None,
+         };
+-        face(&mut view.pixels, radius_px, s, 245);
++        if self.pulse_mode {
++            let r=Rect{x:0,y:0,width,height:bounds.height};
++            if let Some(path)=rounded(r,radius_px as f32) { fill(&mut view.pixels,&path,Color::rgb(15,21,31)); }
++            // Native panel is an extension of the same Island silhouette.
++            let h=radius_px.min(bounds.height);
++            let seam=Rect{x:0,y:if bounds.y<anchor.y {(bounds.height-h)as i32}else{0},width,height:h};
++            if let Some(path)=rounded(seam,0.){fill(&mut view.pixels,&path,Color::rgb(15,21,31));}
++        } else { face(&mut view.pixels, radius_px, s, 245); }
+         let first = px(top).min(bounds.height);
+         let last = bounds.height.saturating_sub(px(16.)).max(first);
+         let visible = last - first;
+@@ -814,7 +897,8 @@ impl Painter<'_> {
+                     self.hits.push((hit, target.clone()));
+                     if let Some(path) = rounded(b, 9. * s) {
+                         if *selected {
+-                            fill(pixels, &path, Color::rgb(53, 53, 57));
++                            let color=if matches!(target,PanelTarget::PulseConnection|PanelTarget::PulseTools){Color::rgb(35,44,59)}else{Color::rgb(53,53,57)};
++                            fill(pixels, &path, color);
+                         }
+                         if self.hovered == Some(target) {
+                             fill(pixels, &path, Color::rgba(244, 241, 234, 16));
+diff --git a/src/overlay/render.rs b/src/overlay/render.rs
+index 5c731eb..e6d2d99 100644
+--- a/src/overlay/render.rs
++++ b/src/overlay/render.rs
+@@ -124,6 +124,7 @@ pub(super) struct Renderer {
+     cache: SwashCache,
+     pub(super) displays: Vec<crate::desktop::MonitorInfo>,
+     recording_type: Option<RecordingType>,
++    pub(super) mcp_badge: Option<super::mcp_badge::McpBadge>,
+ }
+ 
+ #[cfg(any(target_os = "macos", test))]
+@@ -377,6 +378,7 @@ impl Renderer {
+             cache: SwashCache::new(),
+             displays: vec![],
+             recording_type: None,
++            mcp_badge: super::mcp_badge::McpBadge::from_environment(),
+         }
+     }
+ 
+@@ -802,6 +804,9 @@ impl Renderer {
+                 ),
+                 OverlayShape::Arrow { from, to } => arrow(pos(*from)?, pos(*to)?, 1.),
+                 OverlayShape::Label { at, text } => {
++                    // Pulse notices belong to the Island. Keep target rings/arrows
++                    // and trusted review marks on the canvas.
++                    if self.mcp_badge.is_some() { continue; }
+                     let (x, y) = pos(*at)?;
+                     let anchor = (workspace.x + x as i32, workspace.y + y as i32);
+                     let scale = self.scale_at(anchor, scale);
+@@ -919,6 +924,85 @@ impl Renderer {
+         }
+     }
+ 
++    /// Compact matte Pulse face, uses the exact layout rectangles for paint
++    /// and physical input. The emergency Stop target is never an icon-only hit.
++    fn pulse_compact_face(&mut self, p: &mut Pixmap, layout: &PillLayout, stopped: bool) {
++        let s = layout.scale;
++        let px = |n: f32| (s*n).round() as u32;
++        let bounds = Rect { x:0, y:0, width:p.width(), height:p.height() };
++        let radius = layout.radius() as f32;
++        if let Some(path)=rounded(bounds,radius) { fill(p,&path,Color::rgb(66,80,99)); }
++        if let Some(path)=rounded(inset(bounds,px(1.).max(1),px(1.).max(1)),radius-px(1.).max(1) as f32) {
++            fill(p,&path,Color::rgb(15,21,31));
++        }
++        // Merge the native top bar with the panel's adjacent edge. The two
++        // internal compositor layers remain independently hit-tested, so the
++        // existing Stop priority and trusted review geometry are unchanged.
++        if layout.pulse_expanded {
++            let h=px(16.).min(bounds.height);
++            let seam=Rect{x:0,y:if layout.pulse_panel_above{0}else{(bounds.height-h)as i32},width:bounds.width,height:h};
++            if let Some(path)=rounded(seam,0.){fill(p,&path,Color::rgb(15,21,31));}
++        }
++        let mark=inset(layout.orb,px(2.),px(2.));
++        if let Some(path)=rounded(mark,mark.height as f32/2.) {
++            fill(p,&path,if stopped {Color::rgb(27,48,44)} else {Color::rgb(35,32,50)});
++        }
++        let x=mark.x as f32+mark.width as f32/2.;
++        let y=mark.y as f32+mark.height as f32/2.;
++        let mut wave=PathBuilder::new();
++        wave.move_to(x-8.*s,y);wave.line_to(x-4.*s,y);
++        wave.line_to(x-1.*s,y-5.*s);wave.line_to(x+2.*s,y+5.*s);
++        wave.line_to(x+5.*s,y);wave.line_to(x+8.*s,y);
++        if let Some(path)=wave.finish(){stroke(p,&path,Color::rgb(229,143,184),1.8*s);}
++        let locale=layout.locale;
++        let tx=|v,e|super::panel::pulse_text::label(locale,v,e);
++        let recent=self.mcp_badge.as_ref().is_some_and(|b|b.recent());
++        let ready=self.mcp_badge.as_ref().is_some_and(|b|b.ready());
++        let top=Rect {y:px(3.) as i32,height:px(20.),..layout.status};
++        let activity = (!stopped).then_some(layout.pulse_activity.as_deref()).flatten();
++        let title = if activity.is_some() {
++            format!("Pulse · {}", tx("Dự kiến", "Preview"))
++        } else { "Pulsar".to_owned() };
++        let title_rect = Rect { width: top.width.saturating_sub(px(20.)), ..top };
++        self.text(p,title_rect,&title,Color::rgb(245,247,251),(13.*s,Weight::SEMIBOLD,Align::Left),false);
++        if !stopped {
++            let cx=(top.x as f32+top.width as f32)-10.*s;
++            let cy=top.y as f32+top.height as f32/2.;
++            let mut arrow=PathBuilder::new();
++            let d=if layout.pulse_expanded{-1.5*s}else{1.5*s};
++            arrow.move_to(cx-3.*s,cy-d);arrow.line_to(cx,cy+d);arrow.line_to(cx+3.*s,cy-d);
++            if let Some(path)=arrow.finish(){stroke(p,&path,Color::rgb(158,173,191),1.3*s);}
++        }
++        let bottom=Rect {y:px(22.) as i32,height:px(17.),..layout.status};
++        let status=activity.unwrap_or_else(|| if stopped {tx("Bắt đầu","Start")} else if ready {tx("Kết nối","Online")} else if recent {tx("Có phản hồi","Seen")} else {tx("Đang chờ","Standby")});
++        let state_color=if activity.is_some() {Color::rgb(235,177,210)} else if stopped || recent || ready {Color::rgb(130,213,175)} else {Color::rgb(168,179,194)};
++        let cx=bottom.x as f32+px(3.) as f32;let cy=bottom.y as f32+bottom.height as f32/2.;
++        if stopped {
++            let mut play=PathBuilder::new();play.move_to(cx-2.5*s,cy-3.*s);play.line_to(cx+3.*s,cy);play.line_to(cx-2.5*s,cy+3.*s);play.close();
++            if let Some(path)=play.finish(){fill(p,&path,state_color);}
++        } else if let Some(dot)=PathBuilder::from_circle(cx,cy,2.6*s){fill(p,&dot,state_color);}
++        let status_text=Rect{x:bottom.x+px(10.) as i32,width:bottom.width.saturating_sub(px(10.)),..bottom};
++        self.text(p,status_text,status,state_color,(10.5*s,Weight::MEDIUM,Align::Left),false);
++        if let Some(b)=layout.editor{
++            let tile=inset(b,px(1.),px(1.));
++            if let Some(path)=rounded(tile,11.*s){fill(p,&path,Color::rgb(28,38,52));}
++            let cx=b.x as f32+b.width as f32/2.;let cy=b.y as f32+b.height as f32/2.;
++            let mut chat=PathBuilder::new();chat.move_to(cx-7.*s,cy-5.*s);chat.line_to(cx+7.*s,cy-5.*s);
++            chat.line_to(cx+7.*s,cy+3.*s);chat.line_to(cx,cy+3.*s);chat.line_to(cx-4.*s,cy+6.*s);
++            chat.line_to(cx-4.*s,cy+3.*s);chat.line_to(cx-7.*s,cy+3.*s);chat.close();
++            if let Some(path)=chat.finish(){stroke(p,&path,Color::rgb(208,219,231),1.5*s);}
++            for dx in [-3.,0.,3.] {if let Some(dot)=PathBuilder::from_circle(cx+dx*s,cy-s,s*0.75){fill(p,&dot,Color::rgb(208,219,231));}}
++        }
++        if let Some(b)=layout.stop{
++            let tile=inset(b,px(1.),px(1.));
++            if let Some(path)=rounded(tile,12.*s){fill(p,&path,Color::rgb(62,37,46));}
++            let icon=Rect{x:b.x+px(9.) as i32,y:b.y+((b.height-px(9.))/2) as i32,width:px(9.),height:px(9.)};
++            if let Some(path)=rounded(icon,2.*s){fill(p,&path,Color::rgb(255,174,158));}
++            let label=Rect{x:b.x+px(23.) as i32,width:b.width.saturating_sub(px(24.)),..b};
++            self.text(p,label,I18nCatalog::new(layout.locale).text(MsgKey::BtnStop),Color::rgb(255,203,194),(12.5*s,Weight::SEMIBOLD,Align::Left),false);
++        }
++    }
++
+     pub(super) fn pill(
+         &mut self,
+         state: &PillState,
+@@ -932,6 +1016,12 @@ impl Renderer {
+         let c = I18nCatalog::new(layout.locale);
+         let mut p = raster(layout.bounds)?;
+         let radius = layout.radius();
++        if layout.pulse_compact && self.mcp_badge.is_some() && layout.recording.is_none()
++            && (matches!(state, PillState::Ready | PillState::Terminated)
++                || (*state==PillState::Running && layout.pulse_activity.is_some())) {
++            self.pulse_compact_face(&mut p, layout, *state == PillState::Terminated);
++            return Ok(p);
++        }
+         face(
+             &mut p,
+             radius,
+@@ -1074,6 +1164,23 @@ impl Renderer {
+                     pencil(&mut p, r.x as f32 + r.width as f32 / 2., center);
+                 }
+             }
++            // Integration badge is presentation-only, on ordinary Ready.
++            // No review, pause, recording, control geometry or stop is changed.
++            let badge = self
++                .mcp_badge
++                .as_ref()
++                .filter(|_| {
++                    *state == PillState::Ready
++                        && layout.notice.is_none()
++                        && layout.recording.is_none()
++                        && layout.status.width >= px(58.)
++                        && layout.status.height >= px(40.)
++                })
++                .map(|badge| badge.recent());
++            let pulse_stopped = self.mcp_badge.is_some()
++                && *state == PillState::Terminated
++                && layout.card.is_none()
++                && layout.recording.is_none();
+             let key = match state {
+                 PillState::Listening if layout.muted => {
+                     segment(&mut p, (x, y - 6. * s), (x, y + 1. * s), MUTED, 4.);
+@@ -1161,10 +1268,47 @@ impl Renderer {
+                 PillState::Ready | PillState::Terminated => {
+                     let path = PathBuilder::from_circle(x, y, 5. * s).unwrap();
+                     if *state == PillState::Terminated {
+-                        fill(&mut p, &path, MUTED);
++                        if pulse_stopped {
++                            if let Some(circle) = PathBuilder::from_circle(x, y, 13. * s) {
++                                fill(&mut p, &circle, Color::rgb(28, 54, 44));
++                            }
++                            let mut play = PathBuilder::new();
++                            play.move_to(x - 3. * s, y - 5. * s);
++                            play.line_to(x + 5. * s, y);
++                            play.line_to(x - 3. * s, y + 5. * s);
++                            play.close();
++                            if let Some(play) = play.finish() {
++                                fill(&mut p, &play, Color::rgb(121, 200, 164));
++                            }
++                        } else {
++                            fill(&mut p, &path, MUTED);
++                        }
+                         StatusStopped
+                     } else {
+-                        stroke(&mut p, &path, INK, 1.8 * s);
++                        if let Some(recent) = badge {
++                            if let Some(circle) = PathBuilder::from_circle(x, y, 13. * s) {
++                                fill(&mut p, &circle, Color::rgb(41, 32, 48));
++                            }
++                            let color = Color::rgb(229, 143, 184);
++                            let mut wave = PathBuilder::new();
++                            wave.move_to(x - 8. * s, y);
++                            wave.line_to(x - 4. * s, y);
++                            wave.line_to(x - 1. * s, y - 5. * s);
++                            wave.line_to(x + 2. * s, y + 5. * s);
++                            wave.line_to(x + 5. * s, y);
++                            wave.line_to(x + 8. * s, y);
++                            if let Some(wave) = wave.finish() {
++                                stroke(&mut p, &wave, color, 1.8 * s);
++                            }
++                            if recent
++                                && let Some(dot) =
++                                    PathBuilder::from_circle(x + 9. * s, y - 9. * s, 2.5 * s)
++                            {
++                                fill(&mut p, &dot, Color::rgb(121, 200, 164));
++                            }
++                        } else {
++                            stroke(&mut p, &path, INK, 1.8 * s);
++                        }
+                         StatusReady
+                     }
+                 }
+@@ -1179,6 +1323,63 @@ impl Renderer {
+                     (14. * s, Weight::SEMIBOLD, Align::Right),
+                     true,
+                 );
++            } else if pulse_stopped {
++                let h = layout.status.height / 2;
++                self.text(
++                    &mut p,
++                    Rect {
++                        height: h,
++                        ..layout.status
++                    },
++                    "Pulsar",
++                    INK,
++                    (14. * s, Weight::SEMIBOLD, Align::Left),
++                    false,
++                );
++                self.text(
++                    &mut p,
++                    Rect {
++                        y: layout.status.y + h as i32,
++                        height: layout.status.height - h,
++                        ..layout.status
++                    },
++                    if c.locale == crate::i18n::Locale::Vi { "Bắt đầu" } else { "Start" },
++                    Color::rgb(121, 200, 164),
++                    (12. * s, Weight::SEMIBOLD, Align::Left),
++                    false,
++                );
++            } else if let Some(recent) = badge {
++                let h = layout.status.height / 2;
++                let top = Rect {
++                    height: h,
++                    ..layout.status
++                };
++                let bottom = Rect {
++                    y: layout.status.y + h as i32,
++                    height: layout.status.height - h,
++                    ..layout.status
++                };
++                self.text(
++                    &mut p,
++                    top,
++                    "Pulsar",
++                    INK,
++                    (14. * s, Weight::SEMIBOLD, Align::Left),
++                    false,
++                );
++                let (label, color) = if recent {
++                    (if c.locale == crate::i18n::Locale::Vi { "Sẵn sàng · MCP" } else { "Ready · MCP" }, Color::rgb(121, 200, 164))
++                } else {
++                    (if c.locale == crate::i18n::Locale::Vi { "Sẵn sàng · chờ" } else { "Ready · idle" }, MUTED)
++                };
++                self.text(
++                    &mut p,
++                    bottom,
++                    label,
++                    color,
++                    (9.5 * s, Weight::MEDIUM, Align::Left),
++                    false,
++                );
+             } else if *state != PillState::Editing {
+                 self.wrapped(
+                     &mut p,
+@@ -1503,6 +1704,194 @@ mod tests {
+         ]
+     }
+ 
++    #[test]
++    fn unified_mcp_badge_does_not_move_or_repaint_stop() {
++        let mut renderer = Renderer::new();
++        for scale in [1., 1.5, 2.] {
++            let host = Rect {
++                x: 0,
++                y: 0,
++                width: 1920,
++                height: 1080,
++            };
++            let scene = Scene {
++                revision: 0,
++                bounds: host,
++                shapes: vec![],
++                pill: PillState::Ready,
++            };
++            let layout = PillLayout::live_with_fonts(
++                &scene,
++                host,
++                HudOptions {
++                    scale: Some(scale),
++                    ..Default::default()
++                },
++                &HudPresentation::None,
++                &mut renderer.fonts,
++            );
++            renderer.mcp_badge = None;
++            let before = renderer.pill(&scene.pill, &layout, "", None).unwrap();
++            renderer.mcp_badge = Some(super::super::mcp_badge::McpBadge::fixture(true));
++            let after = renderer.pill(&scene.pill, &layout, "", None).unwrap();
++            assert_ne!(before.data(), after.data());
++            assert_eq!(
++                (before.width(), before.height()),
++                (after.width(), after.height())
++            );
++            let stop = layout.stop.unwrap();
++            for y in stop.y as u32..stop.y as u32 + stop.height {
++                for x in stop.x as u32..stop.x as u32 + stop.width {
++                    assert_eq!(before.pixel(x, y), after.pixel(x, y));
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn unified_mcp_badge_leaves_non_ready_states_unchanged() {
++        let mut renderer = Renderer::new();
++        let host = Rect {
++            x: 0,
++            y: 0,
++            width: 1920,
++            height: 1080,
++        };
++        let states = [
++            (PillState::Paused, HudPresentation::None),
++            (PillState::Running, HudPresentation::None),
++        ];
++        for (state, presentation) in states.into_iter().chain(cards("Review this action")) {
++            let scene = Scene {
++                revision: 0,
++                bounds: host,
++                shapes: vec![],
++                pill: state,
++            };
++            let layout = PillLayout::live_with_fonts(
++                &scene,
++                host,
++                HudOptions::default(),
++                &presentation,
++                &mut renderer.fonts,
++            );
++            renderer.mcp_badge = None;
++            let before = renderer.pill(&scene.pill, &layout, "", None).unwrap();
++            renderer.mcp_badge = Some(super::super::mcp_badge::McpBadge::fixture(true));
++            let after = renderer.pill(&scene.pill, &layout, "", None).unwrap();
++            assert_eq!(before.data(), after.data());
++        }
++    }
++
++    #[test]
++    fn pulse_compact_preview_and_control_geometry() {
++        let mut renderer=Renderer::new();
++        let host=Rect{x:0,y:0,width:1920,height:1080};
++        for scale in [1.,1.5,2.] {
++            let options=HudOptions{scale:Some(scale),locale:crate::i18n::Locale::Vi,..Default::default()};
++            let scene=Scene{revision:0,bounds:host,shapes:vec![],pill:PillState::Ready};
++            let mut layout=PillLayout::live_with_fonts(&scene,host,options.clone(),&HudPresentation::None,&mut renderer.fonts);
++            let normal=layout.bounds.width;
++            layout.compact_pulse(&scene.pill,options.top_offset);
++            assert!(layout.pulse_compact && layout.bounds.width<normal);
++            let stop=layout.stop.unwrap();let edit=layout.editor.unwrap();
++            assert!(stop.width >= (68.*scale).floor() as u32);
++            assert!(stop.x>edit.x+edit.width as i32);
++            assert!(layout.status.x+layout.status.width as i32<=edit.x);
++            renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(true));
++            let ready=renderer.pill(&scene.pill,&layout,"",None).unwrap();
++            renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(false));
++            let idle=renderer.pill(&scene.pill,&layout,"",None).unwrap();
++            assert_ne!(ready.data(),idle.data());
++            for y in stop.y as u32..stop.y as u32+stop.height {
++                for x in stop.x as u32..stop.x as u32+stop.width {assert_eq!(ready.pixel(x,y),idle.pixel(x,y));}
++            }
++            let scene=Scene{pill:PillState::Terminated,..scene};
++            let mut stopped=PillLayout::live_with_fonts(&scene,host,options.clone(),&HudPresentation::None,&mut renderer.fonts);
++            stopped.compact_pulse(&scene.pill,options.top_offset);
++            assert!(stopped.pulse_compact&&stopped.stop.is_none()&&stopped.status.width>0);
++            let off=renderer.pill(&scene.pill,&stopped,"",None).unwrap();
++            if scale==2. && let Some(dir)=std::env::var_os("PULSE_PREVIEW_DIR") {
++                let dir=std::path::PathBuf::from(dir);
++                for (name, bitmap) in [("ready.png", ready), ("idle.png", idle), ("stopped.png", off)] {
++                    image::save_buffer(dir.join(name),bitmap.data(),bitmap.width(),bitmap.height(),image::ColorType::Rgba8).unwrap();
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn pulse_activity_single_surface_keeps_target_and_stop() {
++        let mut renderer=Renderer::new();
++        let host=Rect{x:0,y:0,width:1920,height:1080};
++        let opts=HudOptions{scale:Some(1.5),locale:crate::i18n::Locale::Vi,..Default::default()};
++        let label=OverlayShape::Label{at:NormPoint{x:0.5,y:0.6},text:"Cuộn để xem START".into()};
++        let mut scene=Scene{revision:1,bounds:host,shapes:vec![label],pill:PillState::Ready};
++        renderer.mcp_badge=None;
++        let standalone=renderer.annotations(&scene,host,&HudPresentation::None,1.5).unwrap();
++        assert!(standalone.data().iter().any(|&x|x!=0));
++        renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(true));
++        let integrated=renderer.annotations(&scene,host,&HudPresentation::None,1.5).unwrap();
++        assert!(integrated.data().iter().all(|&x|x==0));
++        scene.shapes.push(OverlayShape::Circle{center:NormPoint{x:0.5,y:0.6},radius_px:20.});
++        let target=renderer.annotations(&scene,host,&HudPresentation::None,1.5).unwrap();
++        assert!(target.data().iter().any(|&x|x!=0));
++        let mut layout=PillLayout::live_with_fonts(&scene,host,opts.clone(),&HudPresentation::None,&mut renderer.fonts);
++        layout.compact_pulse(&scene.pill,opts.top_offset);
++        let old_stop=layout.stop.unwrap();
++        layout.pulse_activity("Cuộn để xem START".into(),opts.top_offset);
++        let stop=layout.stop.unwrap();
++        assert_eq!(old_stop.width,stop.width);
++        assert_eq!(old_stop.height,stop.height);
++        assert!(layout.status.x+layout.status.width as i32<=layout.editor.unwrap().x);
++        let image=renderer.pill(&scene.pill,&layout,"",None).unwrap();
++        if let Some(dir)=std::env::var_os("PULSE_PREVIEW_DIR") {
++            image::save_buffer(std::path::PathBuf::from(dir).join("pulse-activity.png"),image.data(),image.width(),image.height(),image::ColorType::Rgba8).unwrap();
++        }
++    }
++
++    #[test]
++    fn pulse_expanded_native_preview() {
++        use crate::overlay::panel::{Popover,QuickPanel,PanelTarget};
++        use crate::config::HudStyle;
++        let mut renderer=Renderer::new();
++        let host=Rect{x:0,y:0,width:1920,height:1080};
++        let options=HudOptions{scale:Some(1.5),locale:crate::i18n::Locale::Vi,..Default::default()};
++        let scene=Scene{revision:0,bounds:host,shapes:vec![],pill:PillState::Ready};
++        let mut layout=PillLayout::live_with_fonts(&scene,host,options.clone(),&HudPresentation::None,&mut renderer.fonts);
++        layout.compact_pulse(&scene.pill,options.top_offset);
++        let old_stop=layout.stop.unwrap();let old_width=layout.bounds.width;
++        renderer.mcp_badge=Some(super::super::mcp_badge::McpBadge::fixture(true));
++        let small=renderer.pill(&scene.pill,&layout,"",None).unwrap();
++        layout.expand_pulse(options.top_offset);
++        assert!(layout.bounds.width>old_width);
++        let stop=layout.stop.unwrap();assert_eq!(stop.width,old_stop.width);assert!(stop.x>old_stop.x);
++        let bar=renderer.pill(&scene.pill,&layout,"",None).unwrap();
++        let mut model=QuickPanel::default();model.settings.locale=options.locale;
++        let mut panel=Popover::default();panel.pulse_mode=true;panel.pulse_recent=true;panel.pulse_health=true;
++        let preview=|name:&str,view:&crate::overlay::panel::PanelView| {
++            assert_eq!(view.bounds.y,layout.bounds.y+layout.bounds.height as i32);
++            assert_eq!(view.bounds.width,bar.width());
++            if let Some(dir)=std::env::var_os("PULSE_PREVIEW_DIR"){
++                let dir=std::path::PathBuf::from(dir);
++                let mut bitmap=Pixmap::new(bar.width(),bar.height()+view.pixels.height()).unwrap();
++                bitmap.draw_pixmap(0,0,bar.as_ref(),&tiny_skia::PixmapPaint::default(),Transform::identity(),None);
++                bitmap.draw_pixmap(0,bar.height() as i32,view.pixels.as_ref(),&tiny_skia::PixmapPaint::default(),Transform::identity(),None);
++                image::save_buffer(dir.join(name),bitmap.data(),bitmap.width(),bitmap.height(),image::ColorType::Rgba8).unwrap();
++                image::save_buffer(dir.join("pulse-collapsed.png"),small.data(),small.width(),small.height(),image::ColorType::Rgba8).unwrap();
++            }
++        };
++        let first=panel.render(&model,HudStyle::Pill,layout.bounds,host,layout.scale,&mut renderer.fonts).unwrap();
++        preview("pulse-expanded.png",&first);
++        for (target,name) in [(PanelTarget::PulseConnection,"pulse-connection.png"),(PanelTarget::PulseTools,"pulse-tools.png")]{
++            let main=panel.render(&model,HudStyle::Pill,layout.bounds,host,layout.scale,&mut renderer.fonts).unwrap();
++            let r=main.targets().find(|(_,t)|**t==target).unwrap().0;
++            panel.click(&main,r.x+5,r.y+5);
++            let v=panel.render(&model,HudStyle::Pill,layout.bounds,host,layout.scale,&mut renderer.fonts).unwrap();
++            preview(name,&v);panel.reset();
++        }
++    }
++
+     #[test]
+     fn scrolled_preedit_keeps_the_mark_and_selection_in_the_editor() {
+         let mut renderer = Renderer::new();
+diff --git a/src/tray/win32.rs b/src/tray/win32.rs
+index d81406c..7c49eec 100644
+--- a/src/tray/win32.rs
++++ b/src/tray/win32.rs
+@@ -10,7 +10,11 @@ pub(crate) fn labels(panel: &QuickPanel) -> [&'static str; 3] {
+     let catalog = I18nCatalog::new(panel.settings.locale);
+     [
+         catalog.text(MsgKey::PanelTitle),
+-        catalog.text(MsgKey::PanelOpenConsole),
++        if std::env::var_os("WAI_MCP_STATUS_FILE").is_some() {
++            if panel.settings.locale == crate::i18n::Locale::Vi { "Kết nối" } else { "Connection" }
++        } else {
++            catalog.text(MsgKey::PanelOpenConsole)
++        },
+         catalog.text(MsgKey::PanelQuit),
+     ]
+ }
+diff --git a/src/tui/mod.rs b/src/tui/mod.rs
+index 04c652b..6330fd9 100644
+--- a/src/tui/mod.rs
++++ b/src/tui/mod.rs
+@@ -780,7 +780,7 @@ impl Console {
+         }
+         let gap = if width >= 112 { "  " } else { "" };
+         if total(names) + 12 + gap.len() * 3 <= available && width >= 80 {
+-            line.push_span("DeskDive    ")
++            line.push_span("Pulsar      ")
+         }
+         if total(names) > available {
+             for (name, tab) in names.iter_mut().zip(Tab::ALL) {
+diff --git a/src/ui_copy.rs b/src/ui_copy.rs
+index fea73fe..8bc67b4 100644
+--- a/src/ui_copy.rs
++++ b/src/ui_copy.rs
+@@ -9,7 +9,7 @@ pub const BTN_STOP: &str = "Stop";
+ pub const BTN_RESUME: &str = "Resume";
+ pub const BTN_CONFIRM: &str = "Confirm";
+ pub const BTN_CANCEL: &str = "Cancel";
+-pub const PLACEHOLDER_INPUT: &str = "Ask DeskDive to do something...";
++pub const PLACEHOLDER_INPUT: &str = "Ask Pulsar to do something...";
+ pub const HINT_DOUBLE_ESC: &str = "Double-Esc to stop";
+ pub const FMT_AUTO_CANCEL: &str = "Cancels in {}s";
+ pub const ERR_MISSING_ENV: &str = "Missing environment variable {} for profile '{}'. Set it in your shell or ~/.config/deskdive/env.";
+diff --git a/src/overlay/mcp_badge.rs b/src/overlay/mcp_badge.rs
+new file mode 100644
+index 0000000..547e3b9
+--- /dev/null
++++ b/src/overlay/mcp_badge.rs
+@@ -0,0 +1,213 @@
++//! Optional, read-only status badge for the Windows AI Agent bridge.
++//! A recent request timestamp is not a connection or control guarantee.
++//! Filesystem reads happen off the native HUD/control thread.
++use std::{
++    fs::File,
++    io::{Read,Write},
++    net::{TcpStream,SocketAddr,Ipv4Addr},
++    path::{Path, PathBuf},
++    sync::{
++        Arc,
++        atomic::{AtomicBool, Ordering},
++    },
++    thread,
++    time::{Duration, SystemTime, UNIX_EPOCH},
++};
++
++const MAX_BYTES: u64 = 256;
++const RECENT_SECONDS: u64 = 60;
++const PERIOD: Duration = Duration::from_secs(2);
++
++#[derive(serde::Deserialize)]
++struct Receipt {
++    mcp_seen: u64,
++}
++
++fn recent(bytes: &[u8], now: u64) -> bool {
++    if bytes.len() > MAX_BYTES as usize {
++        return false;
++    }
++    serde_json::from_slice::<Receipt>(bytes)
++        .ok()
++        .and_then(|r| now.checked_sub(r.mcp_seen))
++        .is_some_and(|age| age <= RECENT_SECONDS)
++}
++
++fn read_recent(path: &Path) -> bool {
++    let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else {
++        return false;
++    };
++    let Ok(file) = File::open(path) else {
++        return false;
++    };
++    let mut bytes = Vec::with_capacity(MAX_BYTES as usize);
++    if file.take(MAX_BYTES + 1).read_to_end(&mut bytes).is_err() {
++        return false;
++    }
++    recent(&bytes, now.as_secs())
++}
++
++// Only the managed runtime's loopback Ready endpoint is queried. No credentials,
++// redirects, arbitrary URLs or user data. A Ready receipt is not a control lease.
++fn health_port(bytes:&[u8])->Option<u16>{
++    let v=std::str::from_utf8(bytes).ok()?.trim();
++    let port=v.strip_prefix("http://127.0.0.1:")?.trim_end_matches('/');
++    if port.is_empty() || port.len()>5 || !port.bytes().all(|b|b.is_ascii_digit()){return None}
++    port.parse::<u16>().ok().filter(|p|*p!=0)
++}
++fn tunnel_ready(path:&Path)->bool{
++    let Ok(meta)=std::fs::symlink_metadata(path) else{return false};
++    if !meta.is_file()||meta.len()>128||meta.file_type().is_symlink(){return false}
++    #[cfg(windows)]{use std::os::windows::fs::MetadataExt;if meta.file_attributes()&0x400!=0{return false}}
++    let Ok(file)=File::open(path) else{return false};
++    let mut bytes=Vec::new();if file.take(129).read_to_end(&mut bytes).is_err()||bytes.len()>128{return false}
++    let Some(port)=health_port(&bytes) else{return false};
++    let address=SocketAddr::from((Ipv4Addr::LOCALHOST,port));
++    let d=Duration::from_millis(300);
++    let Ok(mut stream)=TcpStream::connect_timeout(&address,d) else{return false};
++    if stream.set_read_timeout(Some(d)).is_err()||stream.set_write_timeout(Some(d)).is_err(){return false}
++    if stream.write_all(b"GET /readyz HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err(){return false}
++    let mut response=[0u8;128];let Ok(n)=stream.read(&mut response) else{return false};
++    response[..n].starts_with(b"HTTP/1.1 200 ")||response[..n].starts_with(b"HTTP/1.0 200 ")
++}
++
++pub(super) struct McpBadge {
++    state: Arc<AtomicBool>,
++    last: bool,
++    ready: Arc<AtomicBool>,
++    last_ready: bool,
++    lease_path: Option<PathBuf>,
++}
++
++impl McpBadge {
++    /// Enabled only by the local bridge's fixed marker path. Never interpret
++    /// a marker as a command, authorization, or a request to act.
++    pub(super) fn from_environment() -> Option<Self> {
++        let path = PathBuf::from(std::env::var_os("WAI_MCP_STATUS_FILE")?);
++        if !path.is_absolute()
++            || path.file_name()?.to_str()? != "island-health.json"
++            || path.parent()?.file_name()?.to_str()? != "state"
++        {
++            return None;
++        }
++        let lease_path = path.parent()?.join("deskdive-control.json");
++        let state = Arc::new(AtomicBool::new(false));
++        let ready = Arc::new(AtomicBool::new(false));
++        let health_path = path.parent()?.join("pulse-tunnel-health.url");
++        let ready_weak = Arc::downgrade(&ready);
++        let weak = Arc::downgrade(&state);
++        thread::Builder::new()
++            .name("wai-mcp-badge".into())
++            .spawn(move || {
++                loop {
++                    if weak.strong_count() == 0 {
++                        break;
++                    }
++                    let value = read_recent(&path);
++                    let Some(state) = weak.upgrade() else { break };
++                    state.store(value, Ordering::Relaxed);
++                    if let Some(ready)=ready_weak.upgrade(){ready.store(tunnel_ready(&health_path),Ordering::Relaxed);}
++                    drop(state);
++                    thread::sleep(PERIOD);
++                }
++            })
++            .ok()?;
++        Some(Self {
++            state,
++            last: false,
++            ready, last_ready: false,
++            lease_path: Some(lease_path),
++        })
++    }
++
++    #[cfg(test)]
++    pub(super) fn fixture(recent: bool) -> Self {
++        Self {
++            state: Arc::new(AtomicBool::new(recent)),
++            last: recent,
++            ready:Arc::new(AtomicBool::new(false)),last_ready:false,
++            lease_path: None,
++        }
++    }
++
++    /// Called after emergency Stop has been dispatched and before a local
++    /// restart. Refuse to reuse a previous remote lease. Never follow a link.
++    pub(super) fn revoke_old_lease(&self) -> bool {
++        let Some(path) = &self.lease_path else {
++            return cfg!(test);
++        };
++        let meta = match std::fs::symlink_metadata(path) {
++            Ok(m) => m,
++            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
++            Err(_) => return false,
++        };
++        if !meta.is_file() || meta.file_type().is_symlink() {
++            return false;
++        }
++        #[cfg(target_os = "windows")]
++        {
++            use std::os::windows::fs::MetadataExt;
++            if meta.file_attributes() & 0x400 != 0 {
++                return false;
++            }
++        }
++        std::fs::write(path, b"{}").is_ok()
++    }
++
++    pub(super) fn recent(&self) -> bool {
++        self.state.load(Ordering::Relaxed)
++    }
++
++    pub(super) fn ready(&self)->bool{self.ready.load(Ordering::Relaxed)}
++
++    pub(super) fn changed(&mut self) -> bool {
++        let value = self.recent();
++        let ready=self.ready();
++        let changed = self.last != value || self.last_ready!=ready;
++        self.last = value;self.last_ready=ready;
++        changed
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn report_only_recent_actual_request() {
++        assert!(recent(br#"{"mcp_seen":100,"version":"3.9.0"}"#, 100));
++        assert!(recent(br#"{"mcp_seen":100}"#, 160));
++        assert!(!recent(br#"{"mcp_seen":100}"#, 161));
++        assert!(!recent(br#"{"mcp_seen":101}"#, 100));
++    }
++
++    #[test]
++    fn malformed_or_oversize_is_inactive() {
++        assert!(!recent(b"", 100));
++        assert!(!recent(br#"{"mcp_seen":"100"}"#, 100));
++        assert!(!recent(br#"{"mcp_seen":100,"mcp_seen":101}"#, 100));
++        assert!(!recent(&vec![b' '; 257], 100));
++    }
++
++    #[test]
++    fn health_is_only_loopback_host_and_port(){
++        assert_eq!(health_port(b"http://127.0.0.1:12345/"),Some(12345));
++        for bad in [b"http://evil.test:8080".as_slice(),b"http://127.0.0.1:22/secret",b"http://127.0.0.1:0",b"https://127.0.0.1:1111",b"http://127.0.0.1:1@evil.test"]{assert_eq!(health_port(bad),None);}
++    }
++    #[test]
++    fn badge_changes_only_on_state_transition() {
++        let state = Arc::new(AtomicBool::new(false));
++        let mut b = McpBadge {
++            state: state.clone(),
++            last: false,
++            ready:Arc::new(AtomicBool::new(false)),last_ready:false,
++            lease_path: None,
++        };
++        assert!(!b.changed());
++        state.store(true, Ordering::Relaxed);
++        assert!(b.changed());
++        assert!(!b.changed());
++        state.store(false, Ordering::Relaxed);
++        assert!(b.changed());
++    }
++}
+diff --git a/src/overlay/panel/pulse_text.rs b/src/overlay/panel/pulse_text.rs
+new file mode 100644
+index 0000000..04011fb
+--- /dev/null
++++ b/src/overlay/panel/pulse_text.rs
+@@ -0,0 +1,29 @@
++//! Pulse-specific navigation labels. Keep locale-independent action identifiers.
++use crate::i18n::Locale;
++pub(crate) fn label(locale:Locale,vi:&'static str,en:&'static str)->&'static str{
++    if locale==Locale::Vi{return vi} if locale==Locale::En{return en}
++    let row=match en{
++        "Pulse controls"=>["Pulse 控制","Pulse 操作","Pulse 제어","Controles Pulse","Controles Pulse","Управление Pulse","Pulse-Steuerung"],
++        "Connect"=>["连接","接続","연결","Conexión","Conectar","Подключение","Verbindung"],
++        "Tools"=>["工具","ツール","도구","Herramientas","Ferramentas","Инструменты","Werkzeuge"],
++        "Ready"=>["就绪","準備完了","준비 완료","Listo","Pronto","Готово","Bereit"],
++        "Not ready"=>["未就绪","未接続","준비 안 됨","No listo","Não pronto","Не готово","Nicht bereit"],
++        "Recently seen"=>["最近响应","応答あり","최근 응답","Respuesta reciente","Resposta recente","Недавний ответ","Kürzlich aktiv"],
++        "Standby"=>["待机","待機中","대기 중","En espera","Aguardando","Ожидание","Standby"],
++        "Online"=>["在线","接続済み","연결됨","En línea","Online","В сети","Verbunden"],
++        "Seen"=>["已响应","応答あり","응답","Respuesta","Resposta","Ответ","Aktiv"],
++        "Preview"=>["预览","プレビュー","미리보기","Vista previa","Prévia","Предпросмотр","Vorschau"],
++        "Start"=>["开始","開始","시작","Iniciar","Iniciar","Старт","Start"],
++        "Advanced controls"=>["高级控制","詳細操作","고급 제어","Controles avanzados","Controles avançados","Доп. управление","Erweitert"],
++        "Connect saved tunnel"=>["连接已保存的隧道","保存済みトンネルに接続","저장된 터널 연결","Conectar túnel guardado","Conectar túnel salvo","Подключить сохранённый туннель","Gespeicherten Tunnel verbinden"],
++        "Disconnect tunnel"=>["断开隧道","トンネルを切断","터널 연결 해제","Desconectar túnel","Desconectar túnel","Отключить туннель","Tunnel trennen"],
++        "Edit tunnel ID / key"=>["编辑隧道 ID / 密钥","トンネル ID / キーを編集","터널 ID / 키 수정","Editar ID / clave","Editar ID / chave","Изменить ID / ключ","Tunnel-ID / Schlüssel ändern"],
++        "Forget saved key"=>["忘记密钥","保存キーを削除","저장된 키 삭제","Olvidar clave guardada","Esquecer chave salva","Забыть ключ","Schlüssel vergessen"],
++        "Open Inbox"=>["打开收件箱","受信フォルダー","받은 파일 열기","Abrir archivos recibidos","Abrir arquivos recebidos","Открыть входящие","Posteingang öffnen"],
++        "Export plugin ZIP"=>["导出插件 ZIP","プラグイン ZIP を出力","플러그인 ZIP 내보내기","Exportar ZIP del plugin","Exportar ZIP do plugin","Экспорт ZIP плагина","Plugin-ZIP exportieren"],
++        "Open ChatGPT Plugins"=>["打开 ChatGPT 插件","ChatGPT プラグイン","ChatGPT 플러그인 열기","Abrir plugins de ChatGPT","Abrir plugins do ChatGPT","Плагины ChatGPT","ChatGPT-Plugins öffnen"],
++        "Windows startup folder"=>["Windows 启动文件夹","Windows スタートアップ","Windows 시작 폴더","Inicio de Windows","Inicialização do Windows","Автозагрузка Windows","Windows-Autostart"],
++        _=>return en
++    };
++    row[match locale {Locale::ZhCn=>0,Locale::Ja=>1,Locale::Ko=>2,Locale::Es=>3,Locale::PtBr=>4,Locale::Ru=>5,Locale::De=>6,_=>0}]
++}
+diff --git a/src/pulse_local/mod.rs b/src/pulse_local/mod.rs
+new file mode 100644
+index 0000000..3a9bab0
+--- /dev/null
++++ b/src/pulse_local/mod.rs
+@@ -0,0 +1,48 @@
++//! Pulse's native settings actions. No MCP registration, arbitrary command,
++//! remote confirmation or model execution. Only local native PanelAction uses this.
++use crate::overlay::panel::PulseCommand;
++use std::path::PathBuf;
++use std::sync::atomic::{AtomicBool,Ordering};
++static BUSY: AtomicBool=AtomicBool::new(false);
++fn root()->Option<PathBuf>{
++    let p=PathBuf::from(std::env::var_os("WAI_MCP_STATUS_FILE")?);
++    let state=p.parent()?;
++    let root=state.parent()?;
++    if !p.is_absolute()||p.file_name()?.to_str()?!="island-health.json"||
++       state.file_name()?.to_str()?!="state"||!root.file_name()?.to_str()?.eq_ignore_ascii_case("PulsarWorkbench"){return None}
++    Some(root.to_owned())
++}
++pub(crate) fn available()->bool{cfg!(windows)&&root().is_some()}
++pub(crate) fn dispatch(command:PulseCommand)->bool{
++    if !available() || BUSY.swap(true,Ordering::AcqRel){return false}
++    let result=std::thread::Builder::new().name("pulse-local-settings".into()).spawn(move||{
++        struct Reset;impl Drop for Reset{fn drop(&mut self){BUSY.store(false,Ordering::Release);}}
++        let _guard=Reset;
++        #[cfg(windows)]
++        if let Some(root)=root(){win::run(&root,command);}
++        #[cfg(not(windows))]
++        let _=command;
++    });
++    if result.is_err(){BUSY.store(false,Ordering::Release);return false}
++    true
++}
++#[cfg(windows)]
++mod win;
++
++#[cfg(any(windows,test))]
++fn valid_tunnel_id(id:&str)->bool{
++    id.strip_prefix("tunnel_").is_some_and(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()))
++}
++#[cfg(any(windows,test))]
++fn valid_key(key:&str)->bool{
++    key.strip_prefix("sk-").is_some_and(|s|(12..=509).contains(&s.len())&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-'))
++}
++#[cfg(any(windows,test))]
++fn digest(bytes:&[u8])->String{
++    ring::digest::digest(&ring::digest::SHA256,bytes).as_ref().iter().map(|b|format!("{b:02x}")).collect()
++}
++#[cfg(test)]
++mod tests{
++    use super::*;
++    #[test]fn exact_scope(){assert!(valid_tunnel_id("tunnel_0123456789abcdef0123456789abcdef"));assert!(!valid_tunnel_id("tunnel_../abc"));assert!(!valid_tunnel_id("https://localhost"));assert!(valid_key("sk-abcdefghijklmnop"));assert!(!valid_key("sk-abc\npassword"));assert_eq!(digest(b"abc"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");}
++}
+diff --git a/src/pulse_local/win.rs b/src/pulse_local/win.rs
+new file mode 100644
+index 0000000..b788d43
+--- /dev/null
++++ b/src/pulse_local/win.rs
+@@ -0,0 +1,181 @@
++//! Windows-only native dialog and tunnel manager. No PowerShell/WPF,
++//! no remote credential/approval calls, and no exposure of secret contents.
++use super::*;
++use base64::{engine::general_purpose::STANDARD, Engine as _};
++use serde::{Deserialize,Serialize};
++use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,Component},process::{Command,Stdio},os::windows::{fs::MetadataExt,process::CommandExt},ptr::{null,null_mut}};
++use windows_sys::Win32::{
++    Foundation::*,
++    Graphics::Gdi::{GetStockObject,DEFAULT_GUI_FONT},
++    Security::{Credentials::*,Cryptography::*},
++    System::{Diagnostics::ToolHelp::*,LibraryLoader::GetModuleHandleW,Threading::*,Time::FileTimeToSystemTime},
++    UI::{WindowsAndMessaging::*,Shell::ShellExecuteW},
++};
++use zeroize::{Zeroize,Zeroizing};
++type R<T>=Result<T,&'static str>;
++const BIN_SHA:&str="a247a5b2fb67c18ea9633932ef61d001c451e73a49af51aaf164a0b77d24bc72";
++const CREATE_NO_WINDOW_FLAG:u32=0x08000000;
++
++fn wide(s:&str)->Vec<u16>{s.encode_utf16().chain(Some(0)).collect()}
++fn utf(v:&[u16])->String{String::from_utf16_lossy(&v[..v.iter().position(|x|*x==0).unwrap_or(v.len())])}
++fn yes(s:&str)->bool{unsafe{MessageBoxW(null_mut(),wide(s).as_ptr(),wide("Pulsar").as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2|MB_SETFOREGROUND|MB_TOPMOST)==IDYES}}
++fn info(s:&str){unsafe{MessageBoxW(null_mut(),wide(s).as_ptr(),wide("Pulsar").as_ptr(),MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND|MB_TOPMOST);}}
++fn tr(vi:&str,en:&str)->String {
++    let p=std::env::home_dir().map(|p|p.join(".config/pulsar-workbench/deskdive.toml"));
++    let lang=p.and_then(|p|fs::read_to_string(p).ok()).and_then(|s|toml::from_str::<toml::Value>(&s).ok()).and_then(|t|t.get("ui")?.get("locale")?.as_str().map(str::to_owned));
++    if lang.is_some_and(|s|s.eq_ignore_ascii_case("vi")||s.to_ascii_lowercase().starts_with("vi-")){vi.into()}else{en.into()}
++}
++fn safe(root:&Path,rel:&str)->R<PathBuf>{
++    let rel=Path::new(rel);
++    if !rel.components().all(|x|matches!(x,Component::Normal(_))){return Err("Unsafe local path")}
++    let mut p=root.to_path_buf();
++    if fs::symlink_metadata(&p).map_err(|_|"Project unavailable")?.file_attributes()&0x400!=0{return Err("Project link refused")}
++    for c in rel.components(){p.push(c.as_os_str());match fs::symlink_metadata(&p){Ok(m) if m.file_attributes()&0x400!=0=>return Err("Linked local path refused"),Ok(_)=>{},Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},Err(_)=>return Err("Local path unavailable")}}
++    Ok(p)
++}
++fn read(root:&Path,rel:&str,limit:u64)->R<Vec<u8>>{
++    let p=safe(root,rel)?;let m=fs::metadata(&p).map_err(|_|"File missing")?;
++    if !m.is_file()||m.len()>limit{return Err("Invalid file size")}
++    let mut out=Vec::new();File::open(p).map_err(|_|"Read failed")?.take(limit+1).read_to_end(&mut out).map_err(|_|"Read failed")?;
++    if out.len() as u64>limit{return Err("File too large")}Ok(out)
++}
++fn pinned(root:&Path,rel:&str,limit:u64,sha:&str)->R<PathBuf>{if digest(&read(root,rel,limit)?)!=sha{return Err("File hash mismatch")}safe(root,rel)}
++fn write_atomic(root:&Path,rel:&str,data:&[u8])->R<()>{
++    let dst=safe(root,rel)?;let parent=dst.parent().ok_or("Invalid file parent")?;
++    let tmp=parent.join(format!(".pulse-{}.tmp",uuid::Uuid::new_v4()));
++    let result=(||{let mut f=OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(|_|"Write failed")?;f.write_all(data).map_err(|_|"Write failed")?;f.sync_all().map_err(|_|"Flush failed")?;drop(f);fs::rename(&tmp,&dst).map_err(|_|"Replace failed")})();
++    if tmp.exists(){let _=fs::remove_file(tmp);}result
++}
++struct Handle(HANDLE);impl Drop for Handle{fn drop(&mut self){if !self.0.is_null()&&self.0!=INVALID_HANDLE_VALUE{unsafe{CloseHandle(self.0);}}}}
++struct MutexGuard(Handle);impl Drop for MutexGuard{fn drop(&mut self){unsafe{ReleaseMutex(self.0.0);}}}
++fn mutex()->R<MutexGuard>{
++    let h=Handle(unsafe{CreateMutexW(null(),0,wide("Local\\PulseConnectionSettings").as_ptr())});
++    if h.0.is_null(){return Err("Mutex unavailable")}
++    let r=unsafe{WaitForSingleObject(h.0,0)};
++    if r!=0&&r!=0x80{return Err("Close the older connection settings first")}
++    Ok(MutexGuard(h))
++}
++#[derive(Serialize,Deserialize)]struct Saved{tunnel_id:String,protected_key:String}
++#[derive(Serialize,Deserialize)]struct ProcessReceipt{pid:u32,started:String}
++fn saved(root:&Path)->R<Saved>{
++    let x:Saved=serde_json::from_slice(&read(root,"state/pulse-tunnel.dpapi.json",65536)?).map_err(|_|"Invalid saved config")?;
++    if !valid_tunnel_id(&x.tunnel_id){return Err("Invalid saved tunnel ID")}Ok(x)
++}
++fn dpapi(bytes:&[u8],protect:bool)->R<Zeroizing<Vec<u8>>>{
++    let mut input=Zeroizing::new(bytes.to_vec());
++    let b=CRYPT_INTEGER_BLOB{cbData:input.len().try_into().map_err(|_|"Invalid key size")?,pbData:input.as_mut_ptr()};
++    let mut out=CRYPT_INTEGER_BLOB::default();
++    let ok=unsafe{if protect{CryptProtectData(&b,null(),null(),null(),null(),CRYPTPROTECT_UI_FORBIDDEN,&mut out)}else{CryptUnprotectData(&b,null_mut(),null(),null(),null(),CRYPTPROTECT_UI_FORBIDDEN,&mut out)}};
++    if ok==0||out.pbData.is_null(){return Err("Windows key protection failed")}
++    let data=unsafe{std::slice::from_raw_parts_mut(out.pbData,out.cbData as usize)};
++    let result=Zeroizing::new(data.to_vec());data.zeroize();unsafe{LocalFree(out.pbData.cast());}Ok(result)
++}
++fn tunnel_pids()->R<Vec<u32>>{
++    let snap=Handle(unsafe{CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0)});
++    if snap.0==INVALID_HANDLE_VALUE{return Err("Process list unavailable")}
++    let mut e=PROCESSENTRY32W::default(); e.dwSize=std::mem::size_of::<PROCESSENTRY32W>() as u32;
++    let mut found=Vec::new();let mut ok=unsafe{Process32FirstW(snap.0,&mut e)};
++    if ok==0{return Err("Process list unavailable")}
++    while ok!=0{let name=utf(&e.szExeFile);if name.eq_ignore_ascii_case("tunnel-client.exe")||name.eq_ignore_ascii_case("tunnel-client-runtime.exe"){found.push(e.th32ProcessID);}ok=unsafe{Process32NextW(snap.0,&mut e)};}
++    Ok(found)
++}
++fn process_time(h:HANDLE)->R<String>{
++    let(mut c,mut e,mut k,mut u)=(FILETIME::default(),FILETIME::default(),FILETIME::default(),FILETIME::default());
++    if unsafe{GetProcessTimes(h,&mut c,&mut e,&mut k,&mut u)}==0{return Err("Process identity unavailable")}
++    let mut st=SYSTEMTIME::default();if unsafe{FileTimeToSystemTime(&c,&mut st)}==0{return Err("Process start unavailable")}
++    let ticks=(u64::from(c.dwHighDateTime)<<32)|u64::from(c.dwLowDateTime);
++    Ok(format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:07}Z",st.wYear,st.wMonth,st.wDay,st.wHour,st.wMinute,st.wSecond,ticks%10_000_000))
++}
++fn image_path(h:HANDLE)->R<String>{
++    let mut buf=vec![0u16;32768];let mut size=buf.len() as u32;
++    if unsafe{QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut size)}==0{return Err("Process path unavailable")}
++    Ok(String::from_utf16_lossy(&buf[..size as usize]))
++}
++fn managed(root:&Path,bin:&Path)->R<(Handle,ProcessReceipt)>{
++    let rec:ProcessReceipt=serde_json::from_slice(&read(root,"state/pulse-tunnel-process.json",4096)?).map_err(|_|"Managed receipt missing")?;
++    let h=Handle(unsafe{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_TERMINATE|PROCESS_SYNCHRONIZE,0,rec.pid)});
++    if h.0.is_null()||!image_path(h.0)?.eq_ignore_ascii_case(&bin.to_string_lossy())||process_time(h.0)?!=rec.started{return Err("Tunnel not owned by Pulse")}
++    Ok((h,rec))
++}
++fn secret_env(k:&str)->bool{
++    let k=k.to_ascii_uppercase();["API_KEY","TOKEN","SECRET","PASSWORD","AUTHORIZATION"].iter().any(|v|k.contains(v))||
++    ["TUNNEL_CLIENT_","CONTROL_PLANE_","MCP_"].iter().any(|v|k.starts_with(v))
++}
++fn tunnel_bin(root:&Path)->R<PathBuf>{pinned(root,"runtime/bin/tunnel/tunnel-client-runtime.exe",64*1024*1024,BIN_SHA)}
++fn connect(root:&Path)->R<()>{
++    let _m=mutex()?;let bin=tunnel_bin(root)?;
++    if !tunnel_pids()?.is_empty(){return Err("A tunnel is already running; no duplicate")}
++    if !yes(&tr("Kết nối Tunnel bằng khóa đã lưu? Không cấp quyền điều khiển.","Connect using the saved key? No desktop control is granted.")){return Ok(())}
++    if !tunnel_pids()?.is_empty(){return Err("Another tunnel started")}
++    let cfg=saved(root)?;let sealed=STANDARD.decode(cfg.protected_key).map_err(|_|"Invalid encrypted key")?;let plain=dpapi(&sealed,false)?;
++    let key=Zeroizing::new(std::str::from_utf8(&plain).map_err(|_|"Invalid key")?.to_owned());if !valid_key(&key){return Err("Invalid saved key")}
++    let server=safe(root,"PulsarEngine.exe")?;
++    if !server.is_file(){return Err("Compiled MCP engine missing")}
++    let health=safe(root,"state/pulse-tunnel-health.url")?;if health.exists(){fs::remove_file(&health).map_err(|_|"Old health file unavailable")?;}
++    let mut c=Command::new(&bin);c.current_dir(root).args(["run","--health.listen-addr","127.0.0.1:0","--health.url-file"]).arg(&health).args(["--log.level","info"]);
++    for (k,_) in std::env::vars_os(){if secret_env(&k.to_string_lossy()){c.env_remove(k);}}
++    let mcp=format!("\"{}\"",server.to_string_lossy().replace('\\',"/"));
++    c.env("CONTROL_PLANE_API_KEY",key.as_str()).env("CONTROL_PLANE_TUNNEL_ID",cfg.tunnel_id).env("MCP_COMMAND",mcp).creation_flags(CREATE_NO_WINDOW_FLAG).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
++    let mut child=c.spawn().map_err(|_|"Tunnel start failed")?;drop(c);
++    let h=Handle(unsafe{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,0,child.id())});
++    if h.0.is_null(){let _=child.kill();return Err("Could not verify new tunnel")}
++    let started=match process_time(h.0){Ok(v)=>v,Err(e)=>{let _=child.kill();return Err(e)}};
++    let rec=ProcessReceipt{pid:child.id(),started};
++    let data=serde_json::to_vec(&rec).map_err(|_|"Receipt error")?;
++    if write_atomic(root,"state/pulse-tunnel-process.json",&data).is_err(){let _=child.kill();return Err("Could not store managed receipt")}
++    Ok(())
++}
++fn disconnect(root:&Path)->R<()>{
++    let _m=mutex()?;let bin=tunnel_bin(root)?;let (_,first)=managed(root,&bin)?;
++    if !yes(&tr("Ngắt Tunnel do Pulse quản lý?","Disconnect the Pulse-managed tunnel?")){return Ok(())}
++    let(h,again)=managed(root,&bin)?;if first.pid!=again.pid||first.started!=again.started{return Err("Tunnel changed")}
++    if unsafe{TerminateProcess(h.0,0)}==0{return Err("Tunnel stop failed")}
++    unsafe{WaitForSingleObject(h.0,3000);}Ok(())
++}
++fn edit_credentials(root:&Path)->R<()>{
++    let _m=mutex()?;
++    if !tunnel_pids()?.is_empty(){return Err("Disconnect the tunnel before editing its credentials")}
++    let title=wide("Pulsar");let msg=wide(&tr("Nhập Tunnel ID vào ô User name và Runtime API key vào ô Password. Khóa chỉ lưu mã hóa tại máy.","Enter the Tunnel ID in User name and the Runtime API key in Password. It is stored encrypted locally."));
++    let ui=CREDUI_INFOW{cbSize:std::mem::size_of::<CREDUI_INFOW>() as u32,hwndParent:null_mut(),pszMessageText:msg.as_ptr(),pszCaptionText:title.as_ptr(),hbmBanner:null_mut()};
++    let mut user=vec![0u16;513];let mut pass=Zeroizing::new(vec![0u16;257]);let mut save=0;
++    if let Ok(c)=saved(root){for (d,s) in user.iter_mut().zip(wide(&c.tunnel_id)){*d=s;}}
++    let target=wide("Pulsar secure MCP tunnel");
++    let result=unsafe{CredUIPromptForCredentialsW(&ui,target.as_ptr(),null(),0,user.as_mut_ptr(),user.len() as u32,pass.as_mut_ptr(),pass.len() as u32,&mut save,CREDUI_FLAGS_GENERIC_CREDENTIALS|CREDUI_FLAGS_DO_NOT_PERSIST|CREDUI_FLAGS_ALWAYS_SHOW_UI)};
++    if result==1223{return Ok(())}if result!=0{return Err("Credential dialog failed")}
++    let id=utf(&user);let key=Zeroizing::new(utf(&pass));pass.zeroize();
++    if !valid_tunnel_id(&id)||!valid_key(&key){return Err("Invalid tunnel ID or runtime key")}
++    if !yes(&tr("Lưu khóa mã hóa cho tài khoản Windows này?","Save the encrypted key for this Windows account?")){return Ok(())}
++    let cfg=Saved{tunnel_id:id,protected_key:STANDARD.encode(dpapi(key.as_bytes(),true)?.as_slice())};
++    write_atomic(root,"state/pulse-tunnel.dpapi.json",&serde_json::to_vec(&cfg).map_err(|_|"Config encoding failed")?)
++}
++fn forget(root:&Path)->R<()>{
++    let _m=mutex()?;if !yes(&tr("Quên khóa đã lưu? Tunnel đang chạy không bị ngắt.","Forget stored key? Existing tunnel stays connected.")){return Ok(())}
++    let p=safe(root,"state/pulse-tunnel.dpapi.json")?;if p.exists(){fs::remove_file(p).map_err(|_|"Could not forget key")?}Ok(())
++}
++fn local_open(path:&Path)->R<()>{
++    let name=wide(&path.to_string_lossy());let ret=unsafe{ShellExecuteW(null_mut(),wide("open").as_ptr(),name.as_ptr(),null(),null(),SW_SHOWNORMAL)};
++    if ret as isize<=32{return Err("Could not open target")}Ok(())
++}
++fn export(root:&Path)->R<()>{
++    let cfg=saved(root)?;
++    let template=read(root,"runtime/plugin-template/plugin.json",65536)?;
++    let png=read(root,"runtime/plugin-template/assets/pulse.png",2*1024*1024)?;
++    let mcp=serde_json::json!({"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"pulse":{"type":"streamable-http","extensions":{"com.openai":{"tunnelId":cfg.tunnel_id,"auth":{"type":"none"}}}}}});
++    let rel=format!("Inbox/pulsar-private-plugin-{}.zip",uuid::Uuid::new_v4().simple());let path=safe(root,&rel)?;
++    let f=OpenOptions::new().create_new(true).write(true).open(&path).map_err(|_|"Could not create plugin archive")?;
++    let result=(||{let mut zip=zip::ZipWriter::new(f);let options=zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
++    for (name,bytes) in [("plugin.json",template),("mcp.json",serde_json::to_vec_pretty(&mcp).map_err(|_|"Plugin format")?),("assets/pulse.png",png)]{zip.start_file(name,options).map_err(|_|"ZIP write failed")?;zip.write_all(&bytes).map_err(|_|"ZIP write failed")?;}zip.finish().map_err(|_|"ZIP finish failed")?;Ok(())})();
++    if result.is_err(){let _=fs::remove_file(path);return result}local_open(&safe(root,"Inbox")?)
++}
++
++pub(super) fn run(root:&Path,command:PulseCommand){
++    use PulseCommand::*;
++    let result=match command{
++        Connect=>connect(root),Disconnect=>disconnect(root),Credentials=>edit_credentials(root),ForgetKey=>forget(root),
++        OpenInbox=>safe(root,"Inbox").and_then(|p|local_open(&p)),
++        OpenPlugins=>local_open(Path::new("https://chatgpt.com/plugins")),
++        ExportPlugin=>export(root),
++        ToggleStartup=>std::env::var_os("APPDATA").map(PathBuf::from).ok_or("Startup folder unavailable").and_then(|p|local_open(&p.join("Microsoft/Windows/Start Menu/Programs/Startup"))),
++    };
++    if let Err(e)=result{info(e)}
++}

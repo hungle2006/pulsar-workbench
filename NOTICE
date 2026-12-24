@@ -1,0 +1,13 @@
+Pulsar Workbench
+Copyright 2026 Pulsar Workbench contributors.
+The application-owned source is offered under Apache License 2.0.
+
+The native engine is based on DeskDive, upstream commit
+d05fa9a9a4c071d33da37b86f848d7123b40ce1e, used under its Apache-2.0
+licensing option. Pulsar modifies the native Windows interface, connection
+workflow, release layout, and local safety/diagnostic integration.
+The original MIT license, Apache license, copyright and NOTICE materials are
+retained in licenses/. See those texts and upstream's third-party notices.
+The official OpenAI Tunnel client remains a separate third-party component,
+distributed only under its applicable original licenses and notices.
+Pulsar Workbench is independent and is not an official OpenAI product.
