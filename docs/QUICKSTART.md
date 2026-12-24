@@ -1,12 +1,26 @@
 # Quick start (English)
 
-**Release status:** unsigned Windows x64 developer preview v0.1.0-preview.3 is available. Windows installation and local MCP smoke tests passed; actual private-tunnel and interactive desktop tests remain outstanding. UI illustrations are design examples, not screenshots of the shipped product.
+**Release status:** unsigned Windows x64 developer preview v0.1.0-preview.3 is available. Windows installation and local MCP smoke tests passed; actual private-tunnel and interactive desktop tests remain outstanding. The real local-trial recording is embedded on the [project home page](../README.md). Other diagrams are illustrations.
+
+## Choose your first goal
+
+- **Just curious?** Install and try the real local diagnostics. You do not need an AI account.
+- **Want ChatGPT to work with your own PC?** Complete the local trial first, then connect your own private tunnel.
+- **Need help from an AI assistant?** Copy this message into your usual assistant. It can guide you even before Pulsar is connected.
+
+```text
+Help me get started with Pulsar Workbench for Windows from its official
+GitHub repository: hungle2006/pulsar-workbench.
+Find the current official preview installer and matching SHA-256.
+Explain each step in plain language. Do not run downloaded code,
+change security settings, or ask me to paste any credentials into chat.
+```
 
 ## 1. Install from the official release
 
 [Download the official installer (28 MB)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.3/PulsarWorkbenchSetup-0.1.0-preview.3.exe). Check the matching [release notes and checksum](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.3).
 
-After downloading, open PowerShell in the download folder:
+After downloading, open File Explorer → Downloads, type `powershell` into the address bar, and press Enter. Paste this command (it reads the file's checksum; it does not run it):
 
 ```powershell
 (Get-FileHash .\PulsarWorkbenchSetup-0.1.0-preview.3.exe -Algorithm SHA256).Hash
@@ -28,7 +42,7 @@ The helper downloads and verifies the exact installer without executing it. If y
 
 ## 2. Try without an account (Preview 3)
 
-Open Pulsar from the Start menu. Approve opening the local Island only; this does not grant desktop control. Click the Island, choose **Try / Tools**, then **Try locally (no account)**. The real result displays the registered MCP tool count, CPU threads, available RAM and free disk space on the installation drive. No runtime key, Internet access, AI model, screen capture or control is used. This local demonstration is not a live ChatGPT connection.
+Open Pulsar from the Start menu. Approve opening the local Island only; this does not grant desktop control. Click the Island, choose **Try / Tools**, then **Try locally (no account)**. The real result displays the registered MCP tool count, CPU threads, available RAM and free disk space on the installation drive. No runtime key, Internet access, AI model, screen capture or control is used. This local demonstration is not a live ChatGPT connection. You have completed the trial when the result shows CPU threads, memory, free disk space and the registered MCP tool count. Your hardware numbers will vary. If the panel does not open, report the version and exact error in the first-time setup issue form.
 
 ## 3. Optionally create your own connection
 
@@ -65,7 +79,7 @@ To report a problem, capture only the Pulsar panel or a non-sensitive test windo
 
 ## Reference UI images
 
-The following are saved UI render previews from the earlier internal prototype. They show the control concept, with no real credentials or personal desktop content, and are **not** photographs of an installed public version. The public preview uses the Pulsar branding; these reference images are retained only to explain the earlier interface.
+These historical illustrations explain the controls, but may differ from Preview 3. Use the real GIF on the project home page to see the current local-trial interface.
 
 ![Internal prototype compact control panel](reference-island.png)
 
