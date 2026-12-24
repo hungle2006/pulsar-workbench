@@ -1,0 +1,58 @@
+name: Feature verified Preview 3 beginner demo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inline-preview-3-demo.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  inline-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hungle2006/pulsar-workbench
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Verify the reviewed real recording and exact GIF
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/hungle2006/pulsar-workbench/actions/runs/51566546443 > /tmp/trial-run.json
+          gh api repos/hungle2006/pulsar-workbench/actions/artifacts/17760086246 > /tmp/trial-artifact.json
+          gh api repos/hungle2006/pulsar-workbench/git/blobs/2cf1221090130266ba8540ceb324ff93e9aed921 > /tmp/trial-gif.json
+          python3 - <<'PY'
+          import json,base64,hashlib
+          from pathlib import Path
+          run=json.load(open("/tmp/trial-run.json"))
+          artifact=json.load(open("/tmp/trial-artifact.json"))
+          blob=json.load(open("/tmp/trial-gif.json"))
+          assert run["conclusion"]=="success" and run["head_sha"]=="c2588edfc2de6b87f9a04897ccd98c8a69826bfc"
+          assert artifact["workflow_run"]["id"]==51566546443 and artifact["digest"]=="sha256:60db83ef4b3e712b01f57eedc4b46a4455ac20aeaede10ce2f5e227d86b2877e"
+          assert blob["sha"]=="2cf1221090130266ba8540ceb324ff93e9aed921"
+          gif=base64.b64decode(blob["content"])
+          assert len(gif)==373285 and hashlib.sha256(gif).hexdigest()=="282107ae7d2d44c438c955d1410a6da1a00bf88bc9768ff21823fbe10479a79b"
+          assert gif[:6] in (b"GIF87a",b"GIF89a") and int.from_bytes(gif[6:8],"little")==960 and int.from_bytes(gif[8:10],"little")==540
+          path=Path("docs/demo-preview-3.gif")
+          assert not path.exists()
+          path.write_bytes(gif)
+          r=Path("README.md"); text=r.read_text(encoding="utf-8")
+          old="![Pulsar Workbench actual Preview 2 Windows demonstration](docs/demo-preview-2.gif)"
+          assert old in text
+          text=text.replace(old,"![Pulsar Workbench Preview 3 real no-account local trial](docs/demo-preview-3.gif)")
+          old_caption="*Real 20-second Windows cloud recording of Preview 2: native Island and local MCP checks. No live ChatGPT tunnel or desktop-control session was used.*"
+          assert old_caption in text
+          text=text.replace(old_caption,"*Real 24-second Preview 3 Windows cloud recording: native Island and the actual no-account trial output. CI directly invokes the same fixed read-only trial because synthetic menu clicks are intentionally blocked. On your PC, click Try / Tools → Try locally. No live ChatGPT tunnel or desktop control.*")
+          assert ".mp4" not in text
+          r.write_text(text,encoding="utf-8")
+          print("Verified GIF",len(gif),hashlib.sha256(gif).hexdigest())
+          PY
+          test "$(git hash-object docs/demo-preview-3.gif)" = "2cf1221090130266ba8540ceb324ff93e9aed921"
+          git add docs/demo-preview-3.gif README.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Show verified actual no-account Preview 3 trial inline on README'
+          git push origin HEAD:main
+          git rev-parse HEAD
