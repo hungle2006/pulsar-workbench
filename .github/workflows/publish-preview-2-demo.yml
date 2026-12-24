@@ -40,6 +40,10 @@ jobs:
           assert len(data)==224366 and hashlib.sha256(data).hexdigest()=="ef5568f1accfaca85a57be6ea4d8b304046edc1e9ca12e76d67b9167be3ccc4d"
           Path("PulsarWorkbench-Preview-2-Demo.mp4").write_bytes(data)
           PY
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
           ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json PulsarWorkbench-Preview-2-Demo.mp4
           ffmpeg -hide_banner -loglevel error -ss 8 -i PulsarWorkbench-Preview-2-Demo.mp4 -frames:v 1 PulsarWorkbench-Preview-2-Actual-UI.png
           gh release upload v0.1.0-preview.2 PulsarWorkbench-Preview-2-Demo.mp4 PulsarWorkbench-Preview-2-Actual-UI.png
