@@ -17,6 +17,7 @@ pub enum PulseCommand {
     Disconnect,
     Credentials,
     OpenInbox,
+    TryLocal,
     OpenPlugins,
     ExportPlugin,
     ForgetKey,
@@ -355,6 +356,7 @@ mod tests {
         assert!(main.targets().all(|(_,t)|!matches!(t,Action(Pulse(_)))));
         for (tab,action) in [
             (PulseConnection,PulseCommand::Connect),
+            (PulseTools,PulseCommand::TryLocal),
             (PulseTools,PulseCommand::OpenInbox),
         ]{
             let root=draw(&mut pop);

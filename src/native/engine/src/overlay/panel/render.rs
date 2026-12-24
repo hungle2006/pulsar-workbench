@@ -422,7 +422,7 @@ impl Sheet<'_> {
         let width=(self.width-36.)/2.;
         for (index,(label,target)) in [
             (tx("Kết nối","Connect"),PulseConnection),
-            (tx("Tiện ích","Tools"),PulseTools),
+            (tx("Thử / Tiện ích","Try / Tools"),PulseTools),
         ].into_iter().enumerate() {
             let x=16.+(width+4.)*index as f32;
             self.add([x,self.y,width,38.],Content::Target(target,true));
@@ -453,6 +453,7 @@ impl Sheet<'_> {
                 (tx("Quên khóa đã lưu","Forget saved key"),ForgetKey),
             ],
             PulseTools => &[
+                (tx("Thử cục bộ (không cần tài khoản)","Try locally (no account)"),TryLocal),
                 (tx("Mở hộp nhận tệp","Open Inbox"),OpenInbox),
                 (tx("Xuất ZIP plugin","Export plugin ZIP"),ExportPlugin),
                 (tx("Mở ChatGPT Plugins","Open ChatGPT Plugins"),OpenPlugins),

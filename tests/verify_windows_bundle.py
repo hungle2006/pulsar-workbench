@@ -16,11 +16,18 @@ async def main(root: Path):
     assert not any(p.name in {"server.py","capabilities_v3.py","source_maintenance.py","apply_agent_update.py"} for p in root.rglob("*"))
     subprocess.run([str(native),"--version"],check=True,timeout=10,capture_output=True)
     env={k:v for k,v in os.environ.items() if not re.search(r"API_KEY|TOKEN|SECRET|PASSWORD|AUTHORIZATION",k,re.I)}
+    demo_proc=subprocess.run([str(engine),"--local-demo-json"],capture_output=True,timeout=20,env=env,check=True)
+    demo=json.loads(demo_proc.stdout)
+    assert demo["status"]=="ok" and demo["source_revision"]=="public-preview-3"
+    assert demo["cpu_threads"]>0 and demo["ram_total_gib"]>0 and demo["disk_free_gib"]>=0
+    assert all(demo[key] is False for key in ("network","desktop_input","screen_capture","model_calls"))
+    print(json.dumps({"local_trial":"PASS","tools_loaded":demo["tools_loaded"],"network":False,"desktop_input":False}))
     async with asyncio.timeout(80):
         async with stdio_client(StdioServerParameters(command=str(engine),args=[],env=env)) as (r,w):
             async with ClientSession(r,w) as session:
                 await session.initialize()
                 names={t.name for t in (await session.list_tools()).tools}
+                assert demo["tools_loaded"]==len(names)
                 assert not any("agent_update" in t or "source_read" in t or "vercel_cleanup" in t for t in names)
                 assert {"system_status","background_job_start","background_job_status","pulse_extension_catalog","deskdive_session_stop"} <= names
                 async def call(name,args={}):
@@ -28,7 +35,7 @@ async def main(root: Path):
                     assert not res.isError,name
                     return res.structuredContent or json.loads(res.content[0].text)
                 st=await call("system_status")
-                assert st["source_revision"]=="public-preview-2"
+                assert st["source_revision"]=="public-preview-3"
                 cat=await call("pulse_extension_catalog")
                 assert len(cat["profiles"])==2 and cat["dynamic_execution"] is False
                 tok=uuid.uuid4().hex

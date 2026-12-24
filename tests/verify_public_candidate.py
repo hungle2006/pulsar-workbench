@@ -23,7 +23,7 @@ async def main():
                 resp=await ses.call_tool("system_status",{})
                 assert not resp.isError
                 st=resp.structuredContent or json.loads(resp.content[0].text)
-                assert st["source_revision"]=="public-preview-2"
+                assert st["source_revision"]=="public-preview-3"
                 cat=await ses.call_tool("pulse_extension_catalog",{})
                 assert not cat.isError
                 obj=cat.structuredContent or json.loads(cat.content[0].text)

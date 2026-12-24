@@ -9,8 +9,8 @@ from typing import Literal
 import datetime, hashlib, json, os, platform, re, shutil, stat, string, subprocess, sys, tempfile, time, uuid
 from urllib.parse import urlsplit
 
-PULSE_RELEASE = "0.1.0-preview.2"
-PULSE_REVISION = "public-preview-2"
+PULSE_RELEASE = "0.1.0-preview.3"
+PULSE_REVISION = "public-preview-3"
 _PULSE_BOOT = uuid.uuid4().hex
 _PULSE_START = time.monotonic()
 mcp = FastMCP("Pulsar Workbench")
@@ -2132,6 +2132,57 @@ def background_job_cancel(job_id: str) -> dict:
 
 
 
+
+def _local_demo_result():
+    """Fixed local demonstration; no network, model, screenshot, or control."""
+    import asyncio
+    import ctypes
+    from ctypes import wintypes
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [("dwLength",wintypes.DWORD),("dwMemoryLoad",wintypes.DWORD)] + [
+            (name,ctypes.c_ulonglong) for name in ("ullTotalPhys","ullAvailPhys","ullTotalPageFile","ullAvailPageFile","ullTotalVirtual","ullAvailVirtual","ullAvailExtendedVirtual")]
+    if os.name != "nt":
+        raise RuntimeError("The local Windows trial requires Windows")
+    mem=MemoryStatus()
+    mem.dwLength=ctypes.sizeof(mem)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):
+        raise RuntimeError("Local memory information unavailable")
+    st=system_status()
+    disk=shutil.disk_usage(BASE)
+    tools=asyncio.run(mcp.list_tools())
+    return {"status":"ok","release":PULSE_RELEASE,"source_revision":PULSE_REVISION,
+            "tools_loaded":len(tools),"cpu_threads":st["cpu_count"],
+            "ram_total_gib":round(mem.ullTotalPhys/2**30,1),
+            "ram_available_gib":round(mem.ullAvailPhys/2**30,1),
+            "disk_free_gib":round(disk.free/2**30,1),
+            "network":False,"desktop_input":False,"screen_capture":False,"model_calls":False}
+
+def _show_local_demo(vi=False):
+    import ctypes
+    try:
+        d=_local_demo_result()
+        if vi:
+            msg=(f"Kiểm tra cục bộ thành công!\n\n"
+                 f"Công cụ MCP đã nạp: {d['tools_loaded']}\n"
+                 f"Luồng CPU: {d['cpu_threads']}\n"
+                 f"RAM còn trống: {d['ram_available_gib']} / {d['ram_total_gib']} GiB\n"
+                 f"Dung lượng trống ổ cài đặt: {d['disk_free_gib']} GiB\n\n"
+                 "Không dùng Internet, tài khoản, API key, AI model hay điều khiển màn hình.\n"
+                 "Muốn dùng ChatGPT? Mở Pulsar > Kết nối để thiết lập Tunnel của bạn.")
+        else:
+            msg=(f"Local trial complete!\n\n"
+                 f"MCP tools loaded: {d['tools_loaded']}\n"
+                 f"CPU threads: {d['cpu_threads']}\n"
+                 f"Available RAM: {d['ram_available_gib']} / {d['ram_total_gib']} GiB\n"
+                 f"Free disk space on install drive: {d['disk_free_gib']} GiB\n\n"
+                 "No Internet, account, API key, AI model or desktop control used.\n"
+                 "Want to connect ChatGPT? Open Pulsar > Connect to set up your own tunnel.")
+        ctypes.windll.user32.MessageBoxW(0,msg,"Pulsar Workbench | Local trial",0x40|0x10000|0x40000)
+    except Exception:
+        msg="Không thể hoàn thành kiểm tra cục bộ. Vui lòng thử lại." if vi else "Could not finish the local trial. Please try again."
+        ctypes.windll.user32.MessageBoxW(0,msg,"Pulsar Workbench | Local trial",0x10|0x10000|0x40000)
+        raise SystemExit(1)
+
 if __name__ == "__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--scan-worker":
         scan_worker(sys.argv[2])
@@ -2139,6 +2190,10 @@ if __name__ == "__main__":
         _cache_preview_worker(sys.argv[2])
     elif len(sys.argv)==3 and sys.argv[1]=="--large-cache-apply":
         _cache_apply_worker(sys.argv[2])
+    elif len(sys.argv)==2 and sys.argv[1]=="--local-demo-json":
+        print(json.dumps(_local_demo_result(),ensure_ascii=True))
+    elif len(sys.argv)==2 and sys.argv[1] in {"--local-demo","--local-demo-vi"}:
+        _show_local_demo(sys.argv[1]=="--local-demo-vi")
     elif len(sys.argv)==2 and sys.argv[1]=="--island-ui":
         _island_run()
     elif len(sys.argv)==2 and sys.argv[1]=="--pulse-settings":

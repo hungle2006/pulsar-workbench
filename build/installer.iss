@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: Apache-2.0
-#define AppVersion "0.1.0-preview.2"
+#define AppVersion "0.1.0-preview.3"
 [Setup]
 AppId={{23A4EAE0-CF29-472B-9673-18C59D9B683F}
 AppName=Pulsar Workbench

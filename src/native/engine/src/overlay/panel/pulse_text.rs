@@ -5,6 +5,8 @@ pub(crate) fn label(locale:Locale,vi:&'static str,en:&'static str)->&'static str
     let row=match en{
         "Pulsar controls"=>["Pulsar 控制","Pulsar 操作","Pulsar 제어","Controles Pulsar","Controles Pulsar","Управление Pulsar","Pulsar-Steuerung"],
         "Connect"=>["连接","接続","연결","Conexión","Conectar","Подключение","Verbindung"],
+        "Try / Tools"=>["体验 / 工具","試す / ツール","체험 / 도구","Probar / herramientas","Testar / ferramentas","Проба / инструменты","Testen / Werkzeuge"],
+        "Try locally (no account)"=>["本地体验（无需账户）","ローカルで試す（アカウント不要）","로컬 체험 (계정 불필요)","Probar localmente (sin cuenta)","Testar localmente (sem conta)","Локальная проба (без аккаунта)","Lokal testen (ohne Konto)"],
         "Tools"=>["工具","ツール","도구","Herramientas","Ferramentas","Инструменты","Werkzeuge"],
         "Ready"=>["就绪","準備完了","준비 완료","Listo","Pronto","Готово","Bereit"],
         "Not ready"=>["未就绪","未接続","준비 안 됨","No listo","Não pronto","Не готово","Nicht bereit"],

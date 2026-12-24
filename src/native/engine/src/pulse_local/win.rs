@@ -168,10 +168,26 @@ fn export(root:&Path)->R<()>{
     if result.is_err(){let _=fs::remove_file(path);return result}local_open(&safe(root,"Inbox")?)
 }
 
+
+// Only invoked by an explicit click in the local native panel.
+fn local_trial(root:&Path)->R<()>{
+    let engine=safe(root,"PulsarEngine.exe")?;
+    if !engine.is_file(){return Err("Compiled Pulsar engine missing")}
+    let flag=if tr("vi","en")=="vi"{"--local-demo-vi"}else{"--local-demo"};
+    let mut child=Command::new(&engine);
+    child.current_dir(root).arg(flag).creation_flags(CREATE_NO_WINDOW_FLAG)
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    for (k,_) in std::env::vars_os(){if secret_env(&k.to_string_lossy()){child.env_remove(k);}}
+    let status=child.status().map_err(|_|"Local trial could not start")?;
+    if !status.success(){return Err("Local trial did not complete")}
+    Ok(())
+}
+
 pub(super) fn run(root:&Path,command:PulseCommand){
     use PulseCommand::*;
     let result=match command{
         Connect=>connect(root),Disconnect=>disconnect(root),Credentials=>edit_credentials(root),ForgetKey=>forget(root),
+        TryLocal=>local_trial(root),
         OpenInbox=>safe(root,"Inbox").and_then(|p|local_open(&p)),
         OpenPlugins=>local_open(Path::new("https://chatgpt.com/plugins")),
         ExportPlugin=>export(root),
