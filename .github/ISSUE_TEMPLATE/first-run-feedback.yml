@@ -1,0 +1,51 @@
+name: First-run feedback
+description: Tell us how your first Pulsar trial went, even if everything worked.
+title: "[First run]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying Pulsar. This is an optional public feedback form.
+        Do not share API keys, tunnel IDs, account details, machine names, private files, or unredacted screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Preview version
+      placeholder: 0.1.0-preview.3
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How far did you get?
+      options:
+        - Local trial showed CPU, RAM, disk and tools
+        - Installed and opened the Island, but local trial did not finish
+        - Could not install or open Pulsar
+        - Connected my own ChatGPT tunnel and received a read-only result
+        - Tried connecting ChatGPT but did not receive a result
+        - Only read the instructions (not installed yet)
+    validations:
+      required: true
+  - type: dropdown
+    id: clarity
+    attributes:
+      label: Were the instructions easy to understand?
+      options:
+        - Yes
+        - Mostly, but I needed help
+        - No
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What would make the next person's first run easier?
+      description: Optional. Share a short comment, missing step, or redacted error. No personal or account information.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before posting
+      options:
+        - label: I understand this issue is public and have removed private information.
+          required: true
