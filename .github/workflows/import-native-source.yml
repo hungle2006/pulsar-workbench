@@ -29,7 +29,7 @@ jobs:
           test -f "$src/Cargo.toml"
           test -f "$src/Cargo.lock"
           test -d "$src/src"
-          test -f "$src/src/pulse_local.rs"
+          test -f "$src/src/pulse_local/mod.rs" || { echo "Missing patched native module"; exit 1; }
           git -C "$src" ls-files --stage > /tmp/native-entries.txt
           if grep -q '^160000 ' /tmp/native-entries.txt; then
             echo 'Unexpected submodule: review required.'
@@ -41,15 +41,16 @@ jobs:
           test "$(git rev-parse FETCH_HEAD^{tree})" = "$tree"
           git read-tree --prefix=src/native/engine/ -u "$tree"
           test "$(git write-tree --prefix=src/native/engine/)" = "$tree"
-          cat > src/native/README.md <<EOF
+          cat > src/native/README.md <<'EOF'
           # Native Rust engine
 
           The complete Rust source under [engine/](engine/) is the exact source used by the first Windows developer preview: DeskDive upstream commit `d05fa9a9a4c071d33da37b86f848d7123b40ce1e` plus the reviewed [Pulsar patch](pulsar-native.patch).
 
-          Patched tree Git object: `$tree`.
+          Patched tree Git object: `@TREE@`.
 
           This tree contains the source itself (including Cargo manifests, assets and tests), not a binary or a placeholder. The native desktop and Island implementation is Rust; the MCP bridge currently remains Python and the launcher is Go. The copy retains upstream license files and attribution. See [root NOTICE](../../NOTICE), [licenses](../../licenses/) and the original [DeskDive project](https://github.com/lymvista/DeskDive). The source is imported independently of the user's installed Pulse system.
           EOF
+          sed -i "s/@TREE@/$tree/" src/native/README.md
           git add src/native/README.md
           test "$(git write-tree --prefix=src/native/engine/)" = "$tree"
           git diff --cached --stat | tail -5
