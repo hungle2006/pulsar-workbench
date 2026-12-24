@@ -16,6 +16,16 @@ Pulsar Workbench is an open-source Windows workbench for Model Context Protocol 
 
 ![Illustrated interface concept](docs/interface.svg)
 
+## Inside Pulsar: three languages, one app
+
+| Language | Role | Source |
+|---|---|---|
+| **Rust** | Native Island UI, desktop controller, local safety and connection logic | [Complete Rust engine](src/native/engine/) · [Provenance](src/native/README.md) |
+| **Python** | MCP server and 108 locally scoped tools | [MCP bridge](src/bridge/) |
+| **Go** | Single Windows GUI launcher | [Launcher](src/launcher/) |
+
+The complete Rust tree is now included for transparent review. It is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1, not a claim that the Python MCP bridge has been rewritten in Rust. The exact upstream license and attribution remain intact.
+
 ## Intended capabilities
 
 - Run read-only diagnostics and approved-project checks locally instead of requiring one network round trip per operation.
@@ -49,6 +59,6 @@ The AI host connects to a private MCP transport, which delegates fixed, scoped o
 
 The Pulsar Workbench implementation is open source under [Apache-2.0](LICENSE). The adapted native engine is based on DeskDive, retaining upstream copyright and license materials under [licenses/](licenses/) and [NOTICE](NOTICE). Third-party components remain under their own licenses. The project is independent; no OpenAI or third-party endorsement is implied.
 
-Source: [Python MCP engine](src/bridge/), [native Rust patch](src/native/), [Windows launcher](src/launcher/). See [BUILD.md](docs/BUILD.md) for build, test, and release boundaries.
+Source: [Python MCP engine](src/bridge/), [complete native Rust source](src/native/engine/), [Windows launcher](src/launcher/). See [BUILD.md](docs/BUILD.md) for build, test, and release boundaries.
 
 For reporting vulnerabilities, see [SECURITY.md](SECURITY.md). Never post API keys, tunnel credentials, personal screenshots, or private workspace files in a public issue.
