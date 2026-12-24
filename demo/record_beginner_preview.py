@@ -161,6 +161,22 @@ def wait_match(predicate,seconds=20):
             return max(matches,key=lambda w:(w[3][2]-w[3][0])*(w[3][3]-w[3][1]))
         time.sleep(0.15)
     return None
+def wait_capture(predicate,seconds=20,strict=False):
+    deadline=time.monotonic()+seconds
+    last_shapes=None
+    while time.monotonic()<deadline:
+        matches=[w for w in windows() if predicate(w)]
+        matches.sort(key=lambda w:(w[3][2]-w[3][0])*(w[3][3]-w[3][1]),reverse=True)
+        shapes=[(w[1],w[3][2]-w[3][0],w[3][3]-w[3][1]) for w in matches]
+        if shapes!=last_shapes and shapes:
+            print("Waiting for visible app window",shapes)
+            last_shapes=shapes
+        for win in matches:
+            img=capture(win[3],strict=strict)
+            if img is not None:
+                return win,img
+        time.sleep(0.22)
+    return None,None
 def menu(win):
     if not native(win):return False
     x0,y0,x1,y1=win[3]
@@ -204,30 +220,23 @@ def build():
         assert button,"Confirmation button missing; no acceptance attempted"
         U.PostMessageW(prompt[0],0x0111,6,int(button))
         print("Disposable VM local-link confirmation accepted")
-        app=wait_match(menu,20)
-        assert app is not None,"Native panel did not open"
-        time.sleep(0.6)
-        app=wait_match(menu,4)
-        assert app is not None
-        img=capture(app[3])
-        assert img is not None,"Could not capture real native main menu"
+        app,img=wait_capture(menu,25)
+        assert app is not None and img is not None,"Could not capture real native main menu; no click attempted"
         img.save(EVIDENCE/"actual-main-menu.png")
         add(card("2. Open Try / Tools.","Find the button in the native Pulsar panel.",img),3.6)
         # Pinned Preview 3 Rust layout: main sheet is nominal 336 LU wide,
         # the right button is centered near x=0.75w and y=28/336w.
         click_exact_native(app,0.75,28/336)
         old_rect=app[3]
-        sub=wait_match(lambda w:menu(w) and abs((w[3][2]-w[3][0])-(old_rect[2]-old_rect[0]))<12 and (w[3][3]-w[3][1])>(old_rect[3]-old_rect[1])+16,9)
-        assert sub is not None,"Tools submenu not verified; no further clicks"
-        img=capture(sub[3])
-        assert img is not None,"Could not capture real Tools menu"
+        sub,img=wait_capture(lambda w:menu(w) and abs((w[3][2]-w[3][0])-(old_rect[2]-old_rect[0]))<12 and (w[3][3]-w[3][1])>(old_rect[3]-old_rect[1])+16,15)
+        assert sub is not None and img is not None,"Tools submenu not visible; no further clicks"
         img.save(EVIDENCE/"actual-try-tools.png")
         add(card("3. Choose Try locally (no account).","The first action reads only the machine's own basic health metrics.",img),4.2)
         # Tools sheet has a 12 LU leading margin, a 36 LU Back row and
         # the 36 LU first trial row centered at 66 LU.
         click_exact_native(sub,0.50,66/336)
-        result=wait_match(result_dialog,22)
-        assert result is not None,"The exact native Local trial result did not appear"
+        result,img=wait_capture(result_dialog,26,strict=True)
+        assert result is not None and img is not None,"The exact native Local trial result did not appear"
         msg="\n".join(children(result[0]))
         assert "Local trial complete!" in msg and "No Internet, account, API key, AI model or desktop control used." in msg
         patterns={
@@ -243,8 +252,6 @@ def build():
             assert m is not None,key
             values[key]=float(m.group(1)) if key.endswith("_gib") else int(m.group(1))
         assert values["tools_loaded"]==108 and values["cpu_threads"]>0 and 0<=values["ram_available_gib"]<=values["ram_total_gib"] and values["disk_free_gib"]>=0
-        img=capture(result[3],strict=True)
-        assert img is not None,"Could not capture actual result popup"
         img.save(EVIDENCE/"actual-local-trial-result.png")
         add(card("4. Your local trial is complete.","Real popup from the released Windows installer on the CI test machine.",img),6.0)
         status={"capture":"actual_native_ui_clickthrough","release":"0.1.0-preview.3","tools_click":True,"local_trial_click":True,
