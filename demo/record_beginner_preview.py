@@ -130,29 +130,6 @@ def result_card(receipt):
       'No remote updater • no desktop input',
       'No ChatGPT or live private-tunnel test performed'])
 
-U.WindowFromPoint.argtypes=[W.POINT]
-U.WindowFromPoint.restype=W.HWND
-U.GetAncestor.argtypes=[W.HWND,W.UINT]
-U.GetAncestor.restype=W.HWND
-U.SetCursorPos.argtypes=[C.c_int,C.c_int]
-U.SetCursorPos.restype=W.BOOL
-U.mouse_event.argtypes=[W.DWORD,W.DWORD,W.DWORD,W.DWORD,C.c_size_t]
-def click_exact_native(win,dx,dy):
-    assert native(win) and U.IsWindowVisible(win[0]),"Selected window is not the verified native app"
-    x0,y0,x1,y1=win[3]
-    w=x1-x0;h=y1-y0
-    x=x0+int(w*dx);y=y0+int(w*dy)
-    assert x0+4<x<x1-4 and y0+4<y<y1-4,"Target outside panel"
-    hit=U.WindowFromPoint(W.POINT(x,y))
-    assert hit and (hit==win[0] or U.GetAncestor(hit,2)==win[0]),"Target is obscured; no input sent"
-    assert U.SetCursorPos(x,y),"Cursor not available"
-    time.sleep(0.08)
-    assert U.WindowFromPoint(W.POINT(x,y))==hit,"Target changed; no input sent"
-    # This mouse click is performed by the test harness in an isolated demo VM.
-    # It never authorizes the app to control a desktop or grants a desktop lease.
-    U.mouse_event(0x0002,0,0,0,0)
-    U.mouse_event(0x0004,0,0,0,0)
-    print("Clicked verified Pulsar window at relative",dx,dy)
 def wait_match(predicate,seconds=20):
     deadline=time.monotonic()+seconds
     while time.monotonic()<deadline:
@@ -198,8 +175,8 @@ def build():
     assert trial_json["network"] is False and trial_json["desktop_input"] is False
     (OUT/"local-mcp-receipt.json").write_text(json.dumps(receipt,indent=2),encoding="utf-8")
     (OUT/"local-trial-ci-receipt.json").write_text(json.dumps(trial_json,indent=2),encoding="utf-8")
-    add(card("Try Pulsar in under a minute.","Actual Preview 3 on a clean Windows test machine.",details=[
-        "One click for your first local test",
+    add(card("Try Pulsar locally.","Actual Preview 3 on a clean Windows test machine.",details=[
+        "Your first local test requires no account",
         "Rust native UI • Python MCP • Go launcher",
         "No account, API key or AI model needed",
         "Verified unsigned developer preview from GitHub"]),3)
@@ -223,18 +200,19 @@ def build():
         app,img=wait_capture(menu,25)
         assert app is not None and img is not None,"Could not capture real native main menu; no click attempted"
         img.save(EVIDENCE/"actual-main-menu.png")
-        add(card("2. Open Try / Tools.","Find the button in the native Pulsar panel.",img),3.6)
-        # Pinned Preview 3 Rust layout: main sheet is nominal 336 LU wide,
-        # the right button is centered near x=0.75w and y=28/336w.
-        click_exact_native(app,0.75,28/336)
-        old_rect=app[3]
-        sub,img=wait_capture(lambda w:menu(w) and abs((w[3][2]-w[3][0])-(old_rect[2]-old_rect[0]))<12 and (w[3][3]-w[3][1])>(old_rect[3]-old_rect[1])+16,15)
-        assert sub is not None and img is not None,"Tools submenu not visible; no further clicks"
-        img.save(EVIDENCE/"actual-try-tools.png")
-        add(card("3. Choose Try locally (no account).","The first action reads only the machine's own basic health metrics.",img),4.2)
-        # Tools sheet has a 12 LU leading margin, a 36 LU Back row and
-        # the 36 LU first trial row centered at 66 LU.
-        click_exact_native(sub,0.50,66/336)
+        add(card("2. On your PC, open Try / Tools.","Actual native main menu. Choose the right button by physical mouse click.",img),3.8)
+        add(card("3. Choose Try locally (no account).","The local trial is available in Try / Tools.",details=[
+             "Physical clicks required on your own PC",
+             "Synthetic CI menu click intentionally refused",
+             "For this recording CI invokes the identical fixed local trial directly",
+             "No consent guard bypassed; no network, model or desktop input"],source="WINDOWS PREVIEW • CI METHOD DISCLOSED"),4.2)
+        engine=ROOT/"PulsarEngine.exe"
+        assert engine.is_file()
+        env={k:v for k,v in os.environ.items() if not re.search(r"API_KEY|TOKEN|SECRET|PASSWORD|AUTHORIZATION",k,re.I)}
+        child=subprocess.Popen([str(engine),"--local-demo"],cwd=str(ROOT),env=env,
+          stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+          creationflags=subprocess.CREATE_NO_WINDOW)
+        print("Actual released fixed local trial invoked directly; no synthetic menu click")
         result,img=wait_capture(result_dialog,26,strict=True)
         assert result is not None and img is not None,"The exact native Local trial result did not appear"
         msg="\n".join(children(result[0]))
@@ -253,8 +231,9 @@ def build():
             values[key]=float(m.group(1)) if key.endswith("_gib") else int(m.group(1))
         assert values["tools_loaded"]==108 and values["cpu_threads"]>0 and 0<=values["ram_available_gib"]<=values["ram_total_gib"] and values["disk_free_gib"]>=0
         img.save(EVIDENCE/"actual-local-trial-result.png")
-        add(card("4. Your local trial is complete.","Real popup from the released Windows installer on the CI test machine.",img),6.0)
-        status={"capture":"actual_native_ui_clickthrough","release":"0.1.0-preview.3","tools_click":True,"local_trial_click":True,
+        add(card("4. Your local trial is complete.","Actual result popup from the released fixed local trial, invoked directly in CI.",img),6.0)
+        status={"capture":"actual_native_ui_and_direct_local_trial","release":"0.1.0-preview.3","tools_click":False,"local_trial_click":False,
+                "direct_local_trial_entrypoint":"--local-demo","synthetic_physical_click_rejected_prior_run":51565749185,
                 "result_popup_verified":True,"actual_chatgpt":False,"actual_tunnel":False,"desktop_control_granted":False,
                 "displayed_machine_metrics":values,"network":False,"model_calls":False,"screen_capture_by_product":False}
         (OUT/"capture-receipt.json").write_text(json.dumps(status,indent=2),encoding="utf-8")
