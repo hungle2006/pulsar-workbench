@@ -1,0 +1,60 @@
+name: Import reviewed native Rust source snapshot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-native-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Import exact pinned, patched upstream tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e src/native/engine
+          src="$(mktemp -d)/upstream"
+          git clone --no-checkout https://github.com/lymvista/DeskDive.git "$src"
+          git -C "$src" checkout --detach d05fa9a9a4c071d33da37b86f848d7123b40ce1e
+          test "$(git -C "$src" rev-parse HEAD)" = d05fa9a9a4c071d33da37b86f848d7123b40ce1e
+          patch="$PWD/src/native/pulsar-native.patch"
+          git -C "$src" apply --check --index "$patch"
+          git -C "$src" apply --index "$patch"
+          test -f "$src/Cargo.toml"
+          test -f "$src/Cargo.lock"
+          test -d "$src/src"
+          test -f "$src/src/pulse_local.rs"
+          git -C "$src" ls-files --stage > /tmp/native-entries.txt
+          if grep -q '^160000 ' /tmp/native-entries.txt; then
+            echo 'Unexpected submodule: review required.'
+            exit 1
+          fi
+          git -C "$src" -c user.name='Pulsar source importer' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Apply the reviewed Pulsar public patch'
+          tree="$(git -C "$src" rev-parse HEAD^{tree})"
+          git fetch --no-tags "$src" HEAD
+          test "$(git rev-parse FETCH_HEAD^{tree})" = "$tree"
+          git read-tree --prefix=src/native/engine/ -u "$tree"
+          test "$(git write-tree --prefix=src/native/engine/)" = "$tree"
+          cat > src/native/README.md <<EOF
+          # Native Rust engine
+
+          The complete Rust source under [engine/](engine/) is the exact source used by the first Windows developer preview: DeskDive upstream commit `d05fa9a9a4c071d33da37b86f848d7123b40ce1e` plus the reviewed [Pulsar patch](pulsar-native.patch).
+
+          Patched tree Git object: `$tree`.
+
+          This tree contains the source itself (including Cargo manifests, assets and tests), not a binary or a placeholder. The native desktop and Island implementation is Rust; the MCP bridge currently remains Python and the launcher is Go. The copy retains upstream license files and attribution. See [root NOTICE](../../NOTICE), [licenses](../../licenses/) and the original [DeskDive project](https://github.com/lymvista/DeskDive). The source is imported independently of the user's installed Pulse system.
+          EOF
+          git add src/native/README.md
+          test "$(git write-tree --prefix=src/native/engine/)" = "$tree"
+          git diff --cached --stat | tail -5
+          printf 'Native Rust files: '
+          git ls-files 'src/native/engine/**/*.rs' | wc -l
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish complete reviewed Rust native engine source with upstream attribution'
+          git push origin HEAD:main
+          git rev-parse HEAD
