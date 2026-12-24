@@ -1,0 +1,117 @@
+name: Normalize public Pulsar branding for Preview 2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/brand-preview-2.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  branding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hungle2006/pulsar-workbench
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Change presentation labels without changing consent or native API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import ast, re, shutil
+          def edit(path, pairs):
+              p=Path(path)
+              old=p.read_text(encoding="utf-8")
+              new=old
+              for a,b in pairs:
+                  if a not in new: raise RuntimeError(f"Expected text absent: {path}: {a}")
+                  new=new.replace(a,b)
+              if new!=old: p.write_text(new,encoding="utf-8")
+          edit("src/bridge/server.py",[
+              ("Windows AI Agent","Pulsar Workbench"),
+              ('PULSE_RELEASE = "0.1.0-preview.1"','PULSE_RELEASE = "0.1.0-preview.2"'),
+              ('public-preview-1','public-preview-2'),
+              ('"Open Pulsar (engine "+DD_VERSION+") and link its local MCP connection?', '"Open Pulsar Workbench ("+PULSE_RELEASE+") and link its local MCP connection?')
+          ])
+          edit("src/bridge/capabilities_v3.py",[
+              ("Windows AI Agent v3:","Pulsar Workbench:"),
+              ("Windows AI Agent - review response","Pulsar Workbench - review response"),
+              ("Windows AI Agent - review prompt","Pulsar Workbench - review prompt"),
+              ("60,'Pulsar',292","60,'Pulsar Workbench',292") if "60,'Pulsar',292" in Path("src/bridge/capabilities_v3.py").read_text(encoding="utf-8") else ("Pulsar Control","Pulsar Control"),
+              ('{1,2,3},"DeskDive")','{1,2,3},"Pulsar native controller")')
+          ])
+          root=Path("src/native/engine")
+          for name in ["src/i18n/catalog.rs","src/overlay/panel/pulse_text.rs"]:
+              p=root/name
+              old=p.read_text(encoding="utf-8")
+              new=re.sub(r"\bPulse\b","Pulsar",old)
+              assert old!=new
+              p.write_text(new,encoding="utf-8")
+          for p in (root/"src").rglob("*.rs"):
+              old=p.read_text(encoding="utf-8")
+              new=old.replace("Pulse controls","Pulsar controls").replace("Điều khiển Pulse","Điều khiển Pulsar").replace('"Pulse · {}"','"Pulsar · {}"')
+              if old!=new: p.write_text(new,encoding="utf-8")
+          edit(root/"src/cli/management.rs",[("Pipe a credential to DeskDive or use --stdin","Pipe a credential to Pulsar or use --stdin")])
+          edit(root/"src/main.rs",[('eprintln!("DeskDive: {e}")','eprintln!("Pulsar: {e}")')])
+          edit(root/"src/ui_copy.rs",[("~/.config/deskdive/env","the local Pulsar configuration env file")])
+          edit(root/"Cargo.toml",[
+              ('description = "Native Rust real-time voice and vision desktop control agent"','description = "Pulsar Workbench native Rust desktop controller"'),
+              ('repository = "https://github.com/lymvista/DeskDive"','repository = "https://github.com/hungle2006/pulsar-workbench"'),
+              ('homepage = "https://lymvista.github.io/DeskDive/"','homepage = "https://github.com/hungle2006/pulsar-workbench"')
+          ])
+          # Retain original documentation verbatim and make the native source landing page unambiguously Pulsar.
+          up=root/"UPSTREAM_README.md"
+          assert not up.exists()
+          shutil.copyfile(root/"README.md",up)
+          (root/"README.md").write_text("""# Pulsar Workbench | Native Rust Engine
+
+          This is the Rust controller, Island UI, and local safety layer used by Pulsar Workbench for Windows.
+
+          - [Pulsar Workbench project](../../..): installation, MCP setup, documentation and releases.
+          - [Native engine provenance](../README.md): the pinned upstream baseline and subsequent Pulsar changes.
+          - Build with the parent project's Windows CI workflow. The internal Cargo package and protocol names are retained for compatibility; the distributed application and native executable use Pulsar branding.
+          - [Upstream documentation (unchanged)](UPSTREAM_README.md) is retained for attribution and historical reference, not Pulsar installation instructions.
+
+          ## Attribution and licensing
+
+          The native engine is derived from [DeskDive](https://github.com/lymvista/DeskDive). The original [MIT](LICENSE-MIT), [Apache-2.0](LICENSE-APACHE), and [third-party licenses](THIRD_PARTY_LICENSES/) remain intact. See the parent project's [NOTICE](../../../NOTICE). Do not interpret original upstream feature descriptions as verified Pulsar behavior.
+          """,encoding="utf-8")
+          edit("src/native/README.md",[
+              ("The complete Rust source under [engine/](engine/) is the exact source used by the first Windows developer preview:","The [engine/](engine/) Rust source was imported from the exact baseline used by the first Windows developer preview:"),
+              ("Patched tree Git object:","Original imported tree Git object:"),
+              ("This tree contains the source itself","Subsequent public branding changes are recorded in Git history. This tree contains the source itself")
+          ])
+          edit("docs/BUILD.md",[("The imported native tree is byte-for-byte identical at Git tree level to the pinned DeskDive commit plus the public patch;","The original imported native tree was byte-for-byte identical at Git tree level to the pinned DeskDive commit plus the public patch; subsequent changes are in Git history;")])
+          readme=Path("README.md")
+          text=readme.read_text(encoding="utf-8").replace("It is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1,","Its baseline is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1, followed by tracked Pulsar branding changes,")
+          readme.write_text(text,encoding="utf-8")
+          for name in ["build/installer.iss","src/plugin-template/plugin.json",".github/workflows/windows-preview.yml"]:
+              edit(name,[("0.1.0-preview.1","0.1.0-preview.2")])
+          for name in ["tests/verify_public_candidate.py","tests/verify_windows_bundle.py"]:
+              edit(name,[("public-preview-1","public-preview-2")])
+          # Preserve all safety parameters; add static regression check for stale visible dialog titles.
+          test=Path("tests/verify_public_candidate.py")
+          t=test.read_text(encoding="utf-8")
+          needle="            ast.parse(raw)"
+          assert needle in t
+          t=t.replace(needle,needle+'\n            assert "Windows AI Agent" not in raw, "Old product title"')
+          test.write_text(t,encoding="utf-8")
+          for p in [Path("src/bridge/server.py"),Path("src/bridge/capabilities_v3.py"),test,Path("tests/verify_windows_bundle.py")]:
+              ast.parse(p.read_text(encoding="utf-8"))
+          assert not any("Windows AI Agent" in Path(p).read_text(encoding="utf-8") for p in ["src/bridge/server.py","src/bridge/capabilities_v3.py"])
+          print("Presentation-only text and public release metadata updated; API names, approval flags and native scope retained.")
+          PY
+          git diff --check
+          git status --short
+          git add README.md docs/BUILD.md src/native/README.md src/native/engine src/bridge/server.py src/bridge/capabilities_v3.py src/plugin-template/plugin.json build/installer.iss tests/verify_public_candidate.py tests/verify_windows_bundle.py .github/workflows/windows-preview.yml
+          git diff --cached --stat
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Unify visible Pulsar branding and prepare developer preview 2'
+          git push origin HEAD:main
+          git rev-parse HEAD
+          gh workflow run windows-preview.yml --ref main
