@@ -14,7 +14,7 @@ You do not need to be a software developer.
 
 **What should happen on my first run?** The local trial should show real CPU threads, available and total memory, free disk space on the installation drive, and the registered MCP tool count. Preview 3's Windows test returned 108 tools. Your memory and disk values will differ. If it reports an error, you do not need to create a tunnel to troubleshoot the local trial.
 
-**Can I test the actual ChatGPT connection next?** Yes, if your account and workspace support private MCP tunnels. After setup, ask ChatGPT to report Windows version and available memory using read-only background tools. The local trial is already CI-verified; a real ChatGPT connection still needs independent user testing.
+**Can I test the actual ChatGPT connection next?** Yes, if your account and workspace support private MCP tunnels. OpenAI currently documents full custom MCP access for eligible Business and Enterprise/Edu web workspaces. Check whether Plugins → + → Add custom MCP server → Tunnel is available before creating any keys. If it is not available, the local trial still works. After setup, ask ChatGPT to report Windows version and available memory using read-only background tools. The local trial is already CI-verified; a real ChatGPT connection still needs independent user testing.
 
 **Do I have to pay?** The Pulsar source and preview installer are provided without a purchase charge. Connecting a model or hosted service may have separate access requirements and billing. Do not assume API usage is included in ChatGPT subscriptions.
 
