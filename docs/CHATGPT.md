@@ -57,6 +57,14 @@ After completing the check, try an approved project:
 
 > Inspect my locally approved Git project. Report its current branch and syntax-check results without running project code or changing files.
 
+Other beginner-friendly prompts after connecting:
+
+- "Run the supported computer-health check in the background and summarize the result."
+- "Check my approved project and report the current Git branch. Don't modify anything."
+- "If this official download is supported, show me its verification details before saving it to my Pulsar inbox."
+
+MCP carries structured tool requests and results between the chat and your own computer. The assistant can continue reasoning from results rather than asking you to copy every detail. A supported local background workflow can run several pre-defined steps from one request. ChatGPT itself remains the reasoning assistant, and the private tunnel must be active. Pulsar does not make ChatGPT subscriptions include external model API usage, nor does it give unlimited Windows access.
+
 For desktop tasks, tell ChatGPT which app you intend to use and approve the specific scope in the local control panel. Never approve a request you did not initiate. Use Stop whenever you want to take back control.
 
 ### 5 · Verify and troubleshoot
