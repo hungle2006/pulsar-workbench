@@ -1,6 +1,10 @@
 # Pulsar Workbench
 
-<p align="center"><img src="assets/pulsar.png" width="120" alt="Pulsar Workbench"></p>
+**20-second real Windows demo**
+
+![Pulsar Workbench actual Preview 2 Windows demonstration](docs/demo-preview-2.gif)
+
+*Recorded on Windows cloud using the native Island and local read-only MCP smoke test. No private account, real ChatGPT tunnel, or desktop control was exercised.*
 
 [![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg)](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml) · [Apache-2.0](LICENSE)
 
@@ -13,14 +17,6 @@
 Pulsar Workbench is an open-source Windows workbench for Model Context Protocol (MCP) clients such as ChatGPT. It combines local background tasks, approved desktop interaction, and a compact, visible control panel in one per-user installation.
 
 > **Developer preview v0.1.0-preview.2:** Windows build, per-user installation, and local MCP smoke tests passed. The installer is unsigned. Real ChatGPT tunnel and interactive desktop sessions have not yet been tested on this public release.
-
-## Watch Pulsar in action (20 seconds)
-
-![Actual 20-second Preview 2 recording, looping inline](docs/demo-preview-2.gif)
-
-[Optional MP4 copy](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Demo.mp4) · [Recording test run](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562609105)
-
-Recorded on a clean cloud Windows PC: native Island, local connection confirmation, and a read-only MCP smoke test. No private account, real ChatGPT tunnel or desktop control was exercised. [Interface concept](docs/interface.svg).
 
 ## Inside Pulsar: three languages, one app
 
