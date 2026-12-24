@@ -2,7 +2,7 @@
 
 The Windows application and ChatGPT plugin are two parts of the same workflow: the application stays on your own device; ChatGPT connects through your own authorized private MCP tunnel.
 
-> [The Windows developer preview is available](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.1). Installation and local MCP smoke tests passed, but the public preview has not yet been exercised with a real ChatGPT account or interactive desktop session. The visual guides are illustrations, not screenshots of a public installation.
+> [The Windows developer preview is available](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.2). Installation and local MCP smoke tests passed, but the public preview has not yet been exercised with a real ChatGPT account or interactive desktop session. The visual guides are illustrations, not screenshots of a public installation.
 
 ## Prerequisites
 
