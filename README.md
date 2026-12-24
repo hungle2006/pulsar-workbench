@@ -26,7 +26,9 @@ No account, API key, Internet connection, model or desktop-control permission is
 
 ## Make your first ChatGPT request
 
-Once you have connected your own private tunnel in a supported ChatGPT workspace, select Pulsar Workbench and paste:
+Full custom MCP access is currently documented for eligible ChatGPT Business and Enterprise/Edu web workspaces, subject to permissions. Check **Plugins → + → Add custom MCP server → Tunnel** first. If unavailable, you can still try local diagnostics with no account.
+
+Once you have connected your private tunnel, select Pulsar Workbench and paste:
 
 ```text
 Check my Windows version, available RAM and free disk space.
