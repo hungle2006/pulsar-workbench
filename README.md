@@ -1,83 +1,99 @@
 # Pulsar Workbench
 
-**Bring ChatGPT to your Windows PC, without giving up control of your desktop.**
+**Ask ChatGPT to work with your Windows PC, not just talk about it.**
 
-![Pulsar Workbench Preview 3 real no-account local trial](docs/demo-preview-3.gif)
+An open-source desktop companion that connects your own computer to ChatGPT through MCP. Check system health, inspect approved projects and run bounded background workflows from a chat. You decide when desktop control is allowed.
 
-*Real 24-second Preview 3 Windows cloud recording: native Island and the actual no-account trial output. CI directly invokes the same fixed read-only trial because synthetic menu clicks are intentionally blocked. On your PC, click Try / Tools → Try locally. No live ChatGPT tunnel or desktop control.*
+[**Download for Windows · 28 MB**](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.3/PulsarWorkbenchSetup-0.1.0-preview.3.exe) | [Connect to ChatGPT](docs/CHATGPT.md) | [New to MCP?](docs/NEW_USER_FAQ.md)
 
 ![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg) · Apache-2.0 · Windows x64 · 108 MCP tools
 
-## Try it now
+![Pulsar Workbench Preview 3 real no-account local trial](docs/demo-preview-3.gif)
 
-**[⬇ Download Pulsar for Windows (28 MB)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.3/PulsarWorkbenchSetup-0.1.0-preview.3.exe)** · [Release notes and SHA-256](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.3)
+*Actual 24-second Windows CI recording: the native Island and its no-account diagnostic result. CI invokes the same fixed read-only trial directly because synthetic menu clicks are intentionally blocked. This is not a live ChatGPT control demo.*
 
-1. Download the installer, verify its SHA-256, then install. No administrator privileges required.
-2. Open Pulsar from your Start menu. Click the floating Island and choose **Try / Tools → Try locally (no account)**.
-3. See your real CPU, RAM, free disk space and the loaded MCP tool count. **No account, API key, Internet, AI model, screenshot or desktop control needed for this local trial.**
+## Try it in three steps
 
-**Connect ChatGPT next:** [Follow the setup guide](docs/CHATGPT.md). You'll need a supported ChatGPT workspace and OpenAI Platform tunnel access.
+> **Developer preview 0.1.0-preview.3.** The installer is unsigned. Verify its checksum before running; do not disable Windows security.
 
-> **Developer preview 0.1.0-preview.3.** The Windows installer is unsigned. Verify it before running; do not disable Windows security. The open-source app is free to download; model and hosted-service access or charges are separate.
+1. Download the installer above. [Check the release notes and SHA-256](https://github.com/hungle2006/pulsar-workbench/releases/tag/v0.1.0-preview.3).
+2. Install and open **Pulsar Workbench** from the Start menu. No administrator privileges required.
+3. Click the floating Island → **Try / Tools → Try locally (no account)**.
 
-## What does Pulsar actually do?
+**You should see:** your CPU threads, available RAM, free disk space and registered MCP tools (108 in the Preview 3 CI test). Your hardware values will differ.
 
-Pulsar is a bridge between ChatGPT and your own Windows computer. Instead of manually copying information into chat, you can ask ChatGPT to use supported local tools and return their results to your conversation.
+No account, API key, Internet connection, model or desktop-control permission is needed for the local trial. Need step-by-step installation or help from another assistant? See the [beginner quick start](docs/QUICKSTART.md).
 
-After connecting Pulsar, try prompts like these:
+## Make your first ChatGPT request
 
-| What you ask ChatGPT | What Pulsar does |
-|---|---|
-| "How much free RAM and disk space do I have?" | Reads actual Windows diagnostics. |
-| "Check my approved project and tell me its Git branch." | Inspects the approved project without changing files. |
-| "Check the computer in the background and report the results." | Runs a fixed local workflow and reports progress. |
-| "Download this supported official release to my inbox." | Downloads only a verified, approved file; never runs it automatically. |
-| "Help me work in this application." | Requests a limited desktop-control session with visible local approval and Stop. |
-
-No terminal knowledge is required for these chat requests. Start with a read-only task.
-
-## Why MCP?
+Once you have connected your own private tunnel in a supported ChatGPT workspace, select Pulsar Workbench and paste:
 
 ```text
-You → ChatGPT → Private MCP connection → Pulsar on Windows
-                       ↑                       |
-                       └──── Tool results ─────┘
+Check my Windows version, available RAM and free disk space.
+Use read-only background tools. Do not click, type or change files.
 ```
 
-ChatGPT can reason from structured local results instead of asking you to copy details or send screenshots every time. A supported background workflow can perform several predefined steps from a single request, so you don't have to wait for a separate model decision at every step.
+ChatGPT should return actual values from your computer, rather than instructions for finding them yourself. If the connection is not ready, troubleshoot it before trying desktop control.
 
-Pulsar is not another AI model, a public remote desktop service, or a continuous live video feed. It is a request/response connection to scoped tools on your own device.
+| What else can I ask? | What Pulsar is designed to do |
+| --- | --- |
+| "What is the Git branch of my approved project?" | Inspect the project without modifying files. |
+| "Run a computer-health check while I keep working." | Run a supported local workflow and report results. |
+| "Show verification details for this supported official download." | Save only an approved, verified file to the inbox; never run it automatically. |
+| "Help me interact with this app." | Request a scoped desktop session with local approval and a visible Stop control. |
+
+These are example connected workflows, not claims of live end-to-end testing in the public preview.
+
+## Why use MCP?
+
+Think of MCP as the bridge between chat and the tools on your PC:
+
+```text
+Your request → ChatGPT → private MCP connection → Pulsar on Windows
+                  ↑                                      |
+                  └──────── structured results ─────────┘
+```
+
+Instead of repeatedly copying system information into chat, the assistant can reason from returned local results. Supported background workflows can run several predefined steps locally without a separate model decision between every step.
+
+| Mode | Local trial | Connected to ChatGPT |
+| --- | --- | --- |
+| What you get | Real system diagnostics and tool count | Eligible local tools from chat |
+| Account required? | No | Supported ChatGPT workspace + your private tunnel |
+| Desktop control? | No | Only with separate scoped local approval |
+
+Pulsar is not an AI model, a public remote desktop service or a continuous video feed. The open-source app is free to download; model and hosted-service access or charges are separate.
 
 ## Stay in control
 
-- A visible, compact native Island with Stop and connection controls.
-- Local approval for sensitive actions; desktop control is separately scoped to the approved app.
-- Use your own private connection and locally encrypted runtime credentials.
-- No remote source-update mechanism. No automatic execution of downloaded files.
-
-## What is verified today?
-
-**Preview 3 Windows CI passed**: 108 registered MCP tools, two reviewed background profiles, focused native Rust tests, per-user installer, and the no-account local trial before and after installation. [See the test run](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562907953).
-
-The public preview has not yet been tested end-to-end with a live ChatGPT tunnel or interactive desktop-control session. Help us learn what works on real supported setups.
+- A compact native Island with visible Stop and connection controls.
+- Local approval for sensitive actions; desktop control is scoped to the approved app.
+- Your own private connection and locally encrypted runtime credentials.
+- No remote source-update mechanism or automatic execution of downloaded files.
 
 ## Built with Rust, Python and Go
 
 ![Pulsar architecture](docs/architecture.svg)
 
 | Language | Role |
-|---|---|
-| Rust | Native Island, desktop controller, local safety and connection logic |
-| Python | MCP engine and scoped tools |
+| --- | --- |
+| Rust | Native Island, desktop controller and local safety |
+| Python | MCP engine and scoped background tools |
 | Go | Single Windows GUI launcher |
 
 [Build from source and review architecture](docs/BUILD.md).
 
-## Help make Pulsar better
+## What is verified today?
 
-[First-time FAQ](docs/NEW_USER_FAQ.md) · [Installation guide](docs/QUICKSTART.md) · [Get help or contribute feedback](https://github.com/hungle2006/pulsar-workbench/issues/new/choose).
+**Preview 3 Windows CI passed:** 108 MCP tools, two reviewed background profiles, focused native Rust tests, per-user installer and the local trial before and after installation. [See the test run](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562907953).
 
-If Pulsar saves you time, a GitHub star tells us the project is useful. Honest feedback is especially welcome from people trying MCP for the first time. Never include private credentials, tunnel IDs or unredacted screenshots in an issue.
+The public preview still needs real-world testing with a private ChatGPT tunnel and interactive desktop control. A green CI check is not a full security audit.
+
+## Try it, tell us what happened
+
+First time using MCP? Your feedback matters even if you are not a developer. [Share a first-run result, get setup help, or report a bug](https://github.com/hungle2006/pulsar-workbench/issues/new/choose). Tell us the preview version, which step worked or failed, and what you expected. Never include private credentials, tunnel IDs or unredacted screenshots.
+
+If this project is useful, star it so others can find it. Contributions to installation, accessibility, documentation and reproducible tests are welcome.
 
 ## License and attribution
 
