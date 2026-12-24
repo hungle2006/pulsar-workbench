@@ -6,7 +6,7 @@ You do not need to be a software developer.
 
 **How do I start?** Download the current installer from [Releases](https://github.com/hungle2006/pulsar-workbench/releases), verify the matching SHA-256, and open it yourself. See the [step-by-step installation guide](QUICKSTART.md). The preview installer is unsigned; do not disable Windows security.
 
-**Do I need ChatGPT to open Pulsar?** No. You can install and open the app without an account or credential. A functioning private ChatGPT integration is a separate step. The latest tested features and limitations are listed on the release page.
+**Do I need ChatGPT to open Pulsar?** No. You can install and open the app without an account or credential. From the Island choose **Try / Tools → Try locally (no account)** to view actual local CPU, RAM, free disk and MCP tool count. It needs no Internet, API key or AI model. A functioning private ChatGPT integration is a separate step. The latest tested features and limitations are listed on the release page.
 
 **Do I have to pay?** The Pulsar source and preview installer are provided without a purchase charge. Connecting a model or hosted service may have separate access requirements and billing. Do not assume API usage is included in ChatGPT subscriptions.
 
