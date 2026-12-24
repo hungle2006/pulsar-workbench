@@ -6,7 +6,7 @@
 
 *Real 20-second Windows cloud recording of Preview 2: native Island and local MCP checks. No live ChatGPT tunnel or desktop-control session was used.*
 
-[![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg)](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml) · [Apache-2.0](LICENSE) · Windows x64 · 108 MCP tools
+![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg) · Apache-2.0 · Windows x64 · 108 MCP tools
 
 ## Try it now
 
@@ -16,7 +16,7 @@
 2. Open Pulsar from your Start menu. Click the floating Island and choose **Try / Tools → Try locally (no account)**.
 3. See your real CPU, RAM, free disk space and the loaded MCP tool count. **No account, API key, Internet, AI model, screenshot or desktop control needed for this local trial.**
 
-Want to use it with ChatGPT next? [Connect your own private MCP tunnel](docs/CHATGPT.md). You'll need a supported ChatGPT workspace and OpenAI Platform tunnel access. [New to MCP? Start here](docs/NEW_USER_FAQ.md).
+**Connect ChatGPT next:** [Follow the setup guide](docs/CHATGPT.md). You'll need a supported ChatGPT workspace and OpenAI Platform tunnel access.
 
 > **Developer preview 0.1.0-preview.3.** The Windows installer is unsigned. Verify it before running; do not disable Windows security. The open-source app is free to download; model and hosted-service access or charges are separate.
 
@@ -67,24 +67,20 @@ The public preview has not yet been tested end-to-end with a live ChatGPT tunnel
 
 | Language | Role |
 |---|---|
-| [Rust](src/native/engine/) | Native Island, desktop controller, local safety and connection logic |
-| [Python](src/bridge/) | MCP engine and scoped tools |
-| [Go](src/launcher/) | Single Windows GUI launcher |
+| Rust | Native Island, desktop controller, local safety and connection logic |
+| Python | MCP engine and scoped tools |
+| Go | Single Windows GUI launcher |
 
-[Build from source](docs/BUILD.md) · [Native source provenance](src/native/README.md) · [PowerShell verified download helper](docs/Get-Pulsar.ps1)
+[Build from source and review architecture](docs/BUILD.md).
 
 ## Help make Pulsar better
 
-- [Start here: first-time FAQ](docs/NEW_USER_FAQ.md)
-- [Step-by-step install](docs/QUICKSTART.md)
-- [Connect to ChatGPT](docs/CHATGPT.md)
-- [Ask for setup help or report an issue](https://github.com/hungle2006/pulsar-workbench/issues/new/choose)
-- [Contribute](CONTRIBUTING.md)
+[First-time FAQ](docs/NEW_USER_FAQ.md) · [Installation guide](docs/QUICKSTART.md) · [Get help or contribute feedback](https://github.com/hungle2006/pulsar-workbench/issues/new/choose).
 
 If Pulsar saves you time, a GitHub star tells us the project is useful. Honest feedback is especially welcome from people trying MCP for the first time. Never include private credentials, tunnel IDs or unredacted screenshots in an issue.
 
 ## License and attribution
 
-Pulsar Workbench is open source under [Apache-2.0](LICENSE). Its native Rust engine is a derivative of [DeskDive](https://github.com/lymvista/DeskDive), distributed with the original copyright and license materials in [licenses](licenses/) and [NOTICE](NOTICE). All third-party components retain their applicable licenses. Independent project; not affiliated with or endorsed by OpenAI.
+Pulsar Workbench is open source under Apache-2.0. Its native Rust engine is derived from DeskDive, with original copyright and third-party licenses preserved in the [NOTICE](NOTICE) and repository license files. All third-party components retain their applicable licenses. Independent project; not affiliated with or endorsed by OpenAI.
 
 Security issues: [SECURITY.md](SECURITY.md).
