@@ -23,7 +23,7 @@ The internal reference build has been tested independently. The public build req
 1. Visit [Releases](https://github.com/hungle2006/pulsar-workbench/releases).
 2. Once an official release is published, download the Windows installer and its SHA-256 checksum from the same release, using the exact version.
 3. Verify the checksum and the publisher signature where present, then open the installer. Approve only the permissions you expect.
-4. Follow the illustrated [setup guide](docs/QUICKSTART.md) to create your own connector and start a local session.
+4. Follow the illustrated [setup guide](docs/QUICKSTART.md), then [connect Pulsar to ChatGPT](docs/CHATGPT.md) to create your own connector and start a local session.
 
 A small version-pinned [download helper](docs/Get-Pulsar.ps1) is included for users who prefer PowerShell. It requires the published version and expected SHA-256, downloads only from this project's release path, verifies the resulting file, and does not execute it. It is not an installer or an automatic updater.
 
