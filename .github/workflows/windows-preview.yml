@@ -41,19 +41,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
           python tests/verify_public_candidate.py
           if ($LASTEXITCODE -ne 0) { throw 'Source acceptance failed' }
-      - name: Build pinned DeskDive derivative
+      - name: Build checked-in Rust native engine
         run: |
           $root = (Get-Location).Path
-          $native = Join-Path $root 'native-checkout'
-          git clone --no-checkout https://github.com/lymvista/DeskDive.git $native
-          if ($LASTEXITCODE -ne 0) { throw 'Upstream clone failed' }
-          git -C $native checkout --detach d05fa9a9a4c071d33da37b86f848d7123b40ce1e
-          if ($LASTEXITCODE -ne 0) { throw 'Pinned checkout failed' }
-          $patch = Join-Path $root 'src/native/pulsar-native.patch'
-          git -C $native apply --check $patch
-          if ($LASTEXITCODE -ne 0) { throw 'Native patch mismatch' }
-          git -C $native apply $patch
-          if ($LASTEXITCODE -ne 0) { throw 'Native patch failed' }
+          $native = Join-Path $root 'src/native/engine'
+          if (!(Test-Path (Join-Path $native 'Cargo.toml')) -or !(Test-Path (Join-Path $native 'Cargo.lock'))) { throw 'Checked-in Rust source missing' }
+          $tree = git rev-parse HEAD:src/native/engine
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify tracked native source tree' }
+          Write-Output "Building native Rust source tree $tree"
           rustup toolchain install 1.100.1 --profile minimal
           if ($LASTEXITCODE -ne 0) { throw 'Toolchain install failed' }
           Push-Location $native
