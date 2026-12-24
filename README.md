@@ -16,9 +16,9 @@ Pulsar Workbench is an open-source Windows workbench for Model Context Protocol 
 
 ## Watch Pulsar in action (20 seconds)
 
-[![Actual Windows cloud recording — click to download the 20-second MP4](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Actual-UI.png)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Demo.mp4)
+![Actual 20-second Preview 2 recording, looping inline](docs/demo-preview-2.gif)
 
-[▶ Watch/download the actual Preview 2 demo](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Demo.mp4) · [Recording test run](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562609105)
+[Optional MP4 copy](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Demo.mp4) · [Recording test run](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562609105)
 
 Recorded on a clean cloud Windows PC: native Island, local connection confirmation, and a read-only MCP smoke test. No private account, real ChatGPT tunnel or desktop control was exercised. [Interface concept](docs/interface.svg).
 
