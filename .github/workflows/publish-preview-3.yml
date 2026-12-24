@@ -1,0 +1,83 @@
+name: Publish verified Windows preview 0.1.0-preview.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-preview-3.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hungle2006/pulsar-workbench
+    steps:
+      - name: Verify exact successful build and ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/hungle2006/pulsar-workbench/actions/runs/51562907953 > run.json
+          gh api repos/hungle2006/pulsar-workbench/actions/artifacts/17759870830 > artifact.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("run.json"))
+          a=json.load(open("artifact.json"))
+          assert r["conclusion"]=="success" and r["head_sha"]=="fc19ae490186bbbf855b58e20beed73efe68c5f3"
+          assert a["name"]=="PulsarWorkbench-Windows-x64-preview" and not a["expired"]
+          assert a["workflow_run"]["id"]==51562907953
+          assert a["digest"]=="sha256:297b73aa3e2f681aa669d7c31a577f0aed5a75644efe79ee972c1fa7416d62ed"
+          PY
+          gh api repos/hungle2006/pulsar-workbench/actions/artifacts/17759870830/zip > preview.zip
+          echo '297b73aa3e2f681aa669d7c31a577f0aed5a75644efe79ee972c1fa7416d62ed  preview.zip' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, re, zipfile
+          exe="PulsarWorkbenchSetup-0.1.0-preview.3.exe"
+          names={exe,"SHA256SUMS.txt","TEST-SCOPE.txt"}
+          out=Path("verified")
+          out.mkdir()
+          with zipfile.ZipFile("preview.zip") as z:
+              assert len(z.namelist())==3 and set(z.namelist())==names
+              for name in names:
+                  data=z.read(name)
+                  (out/name).write_bytes(data)
+          data=(out/exe).read_bytes()
+          assert data[:2]==b"MZ" and 1_000_000<len(data)<100_000_000
+          expected=(out/"SHA256SUMS.txt").read_text().strip()
+          assert expected==hashlib.sha256(data).hexdigest()+"  "+exe
+          scope=(out/"TEST-SCOPE.txt").read_text(encoding="utf-8-sig")
+          assert "Unsigned developer preview" in scope and "No real ChatGPT account or desktop-control session exercised." in scope
+          print(expected)
+          print(scope)
+          PY
+      - name: Publish unsigned developer prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0-preview.3 >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          **Developer preview / Windows x64. Not a production release.**
+
+          **New: Try without an account.** Open the Island, choose Try / Tools, then Try locally (no account). It checks actual local CPU, RAM, available disk, and the loaded MCP tool catalog. Verified on Windows before packaging and after installation: 108 tools, no network or desktop input. No account, API key, model call or screenshot required for the local trial.
+
+          Pulsar Workbench provides locally scoped MCP tools and a visible consent-based desktop control panel. It is independently maintained, open source under Apache-2.0, and does not include remote source updates.
+
+          Download the installer and SHA256SUMS.txt below. Verify the SHA-256 before running the unsigned installer. No administrator privileges are required for the per-user installation.
+
+          - [Quickstart](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/QUICKSTART.md)
+          - [Connect your own ChatGPT MCP tunnel](https://github.com/hungle2006/pulsar-workbench/blob/main/docs/CHATGPT.md)
+          - [Successful Windows build and acceptance](https://github.com/hungle2006/pulsar-workbench/actions/runs/51562907953)
+          - Verified: native focused tests, Windows compiled engine (108 MCP tools), installation, and local read-only smoke tests.
+          - Not verified: real ChatGPT tunnel, interactive desktop, multi-client isolation, or uninterrupted real-time operation. This installer is unsigned.
+          - No OpenAI endorsement is implied. Do not share credentials, use only a trusted private tunnel, and retain local control.
+
+          See TEST-SCOPE.txt for the exact test boundary.
+          EOF
+          gh release create v0.1.0-preview.3 verified/PulsarWorkbenchSetup-0.1.0-preview.3.exe verified/SHA256SUMS.txt verified/TEST-SCOPE.txt --target fc19ae490186bbbf855b58e20beed73efe68c5f3 --title "Pulsar Workbench 0.1.0 Preview 3" --prerelease --notes-file release-notes.md
+          gh release view v0.1.0-preview.3 --json url,isPrerelease,assets
