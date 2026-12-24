@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="590" viewBox="0 0 960 590" role="img" aria-label="Illustrated ChatGPT Add custom MCP server form">
+<rect width="960" height="590" rx="22" fill="#101827"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="42" y="54" font-size="13" letter-spacing="3" fill="#98a8bd">PULSAR / CHATGPT CONNECTION</text>
+<rect x="185" y="84" width="590" height="457" rx="20" fill="#f7f8fa" stroke="#d3d9e1"/>
+<text x="216" y="121" fill="#202938" font-size="22" font-weight="600">Add custom MCP server</text>
+<text x="216" y="151" font-size="13" fill="#657080">Create a connection for your own authorized device.</text>
+<text x="216" y="181" font-size="14" fill="#242c39" font-weight="600">Name</text>
+<rect x="216" y="189" width="528" height="37" rx="8" fill="#fff" stroke="#c4ced9"/><text x="229" y="213" font-size="15" fill="#293346">Pulsar Workbench</text>
+<text x="216" y="253" font-size="14" fill="#242c39" font-weight="600">Connection</text>
+<rect x="216" y="261" width="528" height="39" rx="9" fill="#e7ebf0"/><rect x="480" y="264" width="261" height="33" rx="7" fill="#fff" stroke="#adb7c4"/><text x="317" y="285" font-size="14" fill="#566273">Server URL</text><text x="590" y="285" font-size="14" font-weight="600" fill="#202938">Tunnel</text>
+<rect x="216" y="308" width="528" height="37" rx="8" fill="#fff" stroke="#c4ced9"/><text x="229" y="332" font-size="14" fill="#758294">Your own authorized tunnel ID</text>
+<text x="216" y="370" font-size="14" font-weight="600" fill="#242c39">Authentication</text>
+<rect x="216" y="378" width="528" height="39" rx="8" fill="#fff" stroke="#c4ced9"/><text x="230" y="403" font-size="14" fill="#293346">Configured for your private connection</text>
+<rect x="216" y="433" width="17" height="17" rx="3" fill="#fff" stroke="#687587"/><text x="243" y="447" font-size="14" fill="#293346">I understand and want to continue</text>
+<rect x="562" y="481" width="181" height="37" rx="18" fill="#19212d"/><text x="594" y="505" font-size="14" fill="#fff" font-weight="600">Create as a plugin</text>
+<text x="42" y="570" font-size="12" fill="#98a8bd">ILLUSTRATION — ACTUAL CHATGPT UI MAY VARY. NO REAL TUNNEL OR SECRET SHOWN.</text>
+</g></svg>
