@@ -2,9 +2,9 @@
 
 **Bring ChatGPT to your Windows PC, without giving up control of your desktop.**
 
-![Pulsar Workbench actual Preview 2 Windows demonstration](docs/demo-preview-2.gif)
+![Pulsar Workbench Preview 3 real no-account local trial](docs/demo-preview-3.gif)
 
-*Real 20-second Windows cloud recording of Preview 2: native Island and local MCP checks. No live ChatGPT tunnel or desktop-control session was used.*
+*Real 24-second Preview 3 Windows cloud recording: native Island and the actual no-account trial output. CI directly invokes the same fixed read-only trial because synthetic menu clicks are intentionally blocked. On your PC, click Try / Tools → Try locally. No live ChatGPT tunnel or desktop control.*
 
 ![Windows preview build](https://github.com/hungle2006/pulsar-workbench/actions/workflows/windows-preview.yml/badge.svg) · Apache-2.0 · Windows x64 · 108 MCP tools
 
