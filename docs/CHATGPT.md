@@ -7,8 +7,14 @@ The Windows application and ChatGPT plugin are two parts of the same workflow: t
 ## Prerequisites
 
 - A supported Windows computer and the verified Pulsar Workbench installer.
-- A ChatGPT account/workspace that allows custom MCP plugins.
+- An eligible ChatGPT web workspace with permission to create custom MCP plugins. OpenAI currently documents full custom MCP access for Business and Enterprise/Edu, with role and workspace restrictions. Do not assume a personal subscription or a Platform account grants this permission.
 - Access to an OpenAI Platform organization that supports Secure MCP Tunnel. Workspace permissions and availability differ by account.
+
+### 0 · Check eligibility before creating any keys
+
+On ChatGPT web, choose the intended workspace, then open **Plugins → + → Add custom MCP server**. Under **Connection**, look for **Tunnel**. If the option is unavailable, check with your workspace admin. Business creation is limited to owners/admins; Enterprise/Edu may also authorize selected members. See [OpenAI's current eligibility and permissions guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+
+If you cannot access this setup, stop here. Pulsar's no-account local trial still works; there is no need to create a tunnel or pay for a model just to try it. A Platform tunnel alone does not establish ChatGPT workspace eligibility.
 
 ### 1 · Create a private tunnel
 
