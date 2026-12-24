@@ -28,7 +28,7 @@ async def main(root: Path):
                     assert not res.isError,name
                     return res.structuredContent or json.loads(res.content[0].text)
                 st=await call("system_status")
-                assert st["source_revision"]=="public-preview-1"
+                assert st["source_revision"]=="public-preview-2"
                 cat=await call("pulse_extension_catalog")
                 assert len(cat["profiles"])==2 and cat["dynamic_execution"] is False
                 tok=uuid.uuid4().hex

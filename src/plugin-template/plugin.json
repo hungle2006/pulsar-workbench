@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pulsar-workbench",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "description": "Private local Windows workbench for scoped background operations and owner-approved desktop control. Configure your own private connection.",
   "author": {"name":"Pulsar Workbench contributors","url":"https://github.com/hungle2006/pulsar-workbench"},
   "homepage": "https://github.com/hungle2006/pulsar-workbench",

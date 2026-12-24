@@ -961,7 +961,7 @@ impl Renderer {
         let top=Rect {y:px(3.) as i32,height:px(20.),..layout.status};
         let activity = (!stopped).then_some(layout.pulse_activity.as_deref()).flatten();
         let title = if activity.is_some() {
-            format!("Pulse · {}", tx("Dự kiến", "Preview"))
+            format!("Pulsar · {}", tx("Dự kiến", "Preview"))
         } else { "Pulsar".to_owned() };
         let title_rect = Rect { width: top.width.saturating_sub(px(20.)), ..top };
         self.text(p,title_rect,&title,Color::rgb(245,247,251),(13.*s,Weight::SEMIBOLD,Align::Left),false);

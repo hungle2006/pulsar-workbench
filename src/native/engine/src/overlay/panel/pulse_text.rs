@@ -1,9 +1,9 @@
-//! Pulse-specific navigation labels. Keep locale-independent action identifiers.
+//! Pulsar-specific navigation labels. Keep locale-independent action identifiers.
 use crate::i18n::Locale;
 pub(crate) fn label(locale:Locale,vi:&'static str,en:&'static str)->&'static str{
     if locale==Locale::Vi{return vi} if locale==Locale::En{return en}
     let row=match en{
-        "Pulse controls"=>["Pulse 控制","Pulse 操作","Pulse 제어","Controles Pulse","Controles Pulse","Управление Pulse","Pulse-Steuerung"],
+        "Pulsar controls"=>["Pulsar 控制","Pulsar 操作","Pulsar 제어","Controles Pulsar","Controles Pulsar","Управление Pulsar","Pulsar-Steuerung"],
         "Connect"=>["连接","接続","연결","Conexión","Conectar","Подключение","Verbindung"],
         "Tools"=>["工具","ツール","도구","Herramientas","Ferramentas","Инструменты","Werkzeuge"],
         "Ready"=>["就绪","準備完了","준비 완료","Listo","Pronto","Готово","Bereit"],

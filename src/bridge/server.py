@@ -9,8 +9,8 @@ from typing import Literal
 import datetime, hashlib, json, os, platform, re, shutil, stat, string, subprocess, sys, tempfile, time, uuid
 from urllib.parse import urlsplit
 
-PULSE_RELEASE = "0.1.0-preview.1"
-PULSE_REVISION = "public-preview-1"
+PULSE_RELEASE = "0.1.0-preview.2"
+PULSE_REVISION = "public-preview-2"
 _PULSE_BOOT = uuid.uuid4().hex
 _PULSE_START = time.monotonic()
 mcp = FastMCP("Pulsar Workbench")
@@ -259,7 +259,7 @@ def cleanup_preview(days: int=7) -> dict:
             "partial":partial,"expires_minutes":10,"note":"Apply requires explicit local confirmation on the laptop."}
 
 def local_confirm(message):
-    return ps_json(r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,10,'Windows AI Agent',36); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":message},timeout=12) is True
+    return ps_json(r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,10,'Pulsar Workbench',36); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":message},timeout=12) is True
 
 @mcp.tool(annotations=danger)
 def cleanup_apply(plan_id: str) -> dict:
@@ -468,9 +468,9 @@ if($q.mode -eq 'inspect'){
 $c=$controls|Where-Object id -eq $q.id|Select-Object -First 1
 if(!$c -or !$c.enabled -or $c.offscreen){throw 'Control unavailable; inspect again.'}
 if($c.label -match $blocked){throw 'Credential and security controls are excluded.'}
-$msg="Allow Windows AI Agent to $($q.action) control '$($c.label)' in $($window.process)? Approve only if you recognize this action."
+$msg="Allow Pulsar Workbench to $($q.action) control '$($c.label)' in $($window.process)? Approve only if you recognize this action."
 $popup=New-Object -ComObject WScript.Shell
-if($popup.Popup($msg,10,'Windows AI Agent',36) -ne 6){
+if($popup.Popup($msg,10,'Pulsar Workbench',36) -ne 6){
     @{status='not approved'}|ConvertTo-Json -Compress; exit
 }
 $e=$c.element
@@ -750,7 +750,7 @@ def large_cache_apply(plan_id: str) -> dict:
 
 def _cache_local_confirm(message):
     # Owner must click Yes; default No, no remote override.
-    return ps_json(r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Windows AI Agent - Cache Cleanup',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":message},timeout=65) is True
+    return ps_json(r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Pulsar Workbench - Cache Cleanup',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":message},timeout=65) is True
 
 def _cache_apply_worker(job):
     result=_cache_artifact(job,"result")
@@ -846,7 +846,7 @@ def register_game_batch(g,dd_lease,dd_control_capture,_dd_control_act_impl,ID,ST
         if a["window"]["app"]!="chrome":raise ValueError("Requires approved Chrome 2048 window.")
         before=_game_frame(session_id,observation_id)
         msg="Allow exactly this one 2048 arrow-key sequence? "+", ".join(keys)+". Game only; no clicks, no text, no other sites. Physical takeover or double Escape stops Pulsar."
-        approved=g["ps_json"](r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Windows AI Agent - 2048 test',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":msg},timeout=65) is True
+        approved=g["ps_json"](r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Pulsar Workbench - 2048 test',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":msg},timeout=65) is True
         if not approved:return {"status":"not approved"}
         if dd_lease(g,session_id,game2048=True)!=a:raise ValueError("Window changed after local approval.")
         job=uuid.uuid4().hex
@@ -1116,7 +1116,7 @@ def register_semantic_tools(g,lease_record,window_query,types,blocked,secret):
 
 # One native DeskDive HUD: the bridge no longer creates a WPF overlay.
 _ISLAND_MARKER=STATE/"island-health.json"
-_ISLAND_LAUNCHER="Open Windows AI Agent.cmd"
+_ISLAND_LAUNCHER="Open Pulsar Workbench.cmd"
 
 def _island_activity(event,info):
     actions={"deskdive_control_act":"input","deskdive_annotation":"overlay","deskdive_control_end":"stop","deskdive_session_stop":"stop","deskdive_2048_run":"sequence"}
@@ -1265,7 +1265,7 @@ def _island_local_deskdive(mode):
         try:
             dd_require(globals())
             dd_assert_candidate_compatible(globals())
-            if not local_confirm("Open Pulsar (engine "+DD_VERSION+") and link its local MCP connection? No screen capture or control is granted. Double-Esc or Stop ends control."):
+            if not local_confirm("Open Pulsar Workbench ("+PULSE_RELEASE+") and link its local MCP connection? No screen capture or control is granted. Double-Esc or Stop ends control."):
                 state="declined"
                 return
             if not dd_daemon_ready(globals()):

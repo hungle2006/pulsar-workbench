@@ -8,6 +8,7 @@ async def main():
         for n in ("server.py","capabilities_v3.py"):
             raw=(pathlib.Path(__file__).resolve().parents[1]/"src"/"bridge"/n).read_text(encoding="utf-8")
             ast.parse(raw)
+            assert "Windows AI Agent" not in raw, "Old product title"
             assert not re.search(r"source_maintenance|apply_agent_update|source-updates-v41|--pulse-update-preflight|prj_mWPPq|team_cDwNi|D:\\Downloads|ai-writing-office|hope-1091|tunnel_[a-f0-9]{32}",raw),n
             shutil.copyfile(pathlib.Path(__file__).resolve().parents[1]/"src"/"bridge"/n,root/n)
         env={k:v for k,v in os.environ.items() if not re.search(r'API_KEY|TOKEN|SECRET|PASSWORD|AUTHORIZATION',k,re.I)}
@@ -22,7 +23,7 @@ async def main():
                 resp=await ses.call_tool("system_status",{})
                 assert not resp.isError
                 st=resp.structuredContent or json.loads(resp.content[0].text)
-                assert st["source_revision"]=="public-preview-1"
+                assert st["source_revision"]=="public-preview-2"
                 cat=await ses.call_tool("pulse_extension_catalog",{})
                 assert not cat.isError
                 obj=cat.structuredContent or json.loads(cat.content[0].text)

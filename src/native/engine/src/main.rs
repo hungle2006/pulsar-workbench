@@ -1280,7 +1280,7 @@ fn main() -> ExitCode {
                         serde_json::json!({"ok":false,"error":code.name(),"detail":e.to_string()})
                     );
                 }
-                eprintln!("DeskDive: {e}");
+                eprintln!("Pulsar: {e}");
             }
             code.into()
         }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Windows AI Agent v3: declarative workflows and controlled integrations."""
+"""Pulsar Workbench: declarative workflows and controlled integrations."""
 import os, re, json, time, hashlib, subprocess, sys, uuid
 from pathlib import Path
 from typing import Literal
@@ -250,7 +250,7 @@ if($q.mode -eq 'response'){
     $source=$responses|Where-Object id -eq $q.id|Select-Object -First 1
     if(!$source){throw 'No identified visible assistant response. Export only the selected response to an approved workspace if not exposed.'}
     $popup=New-Object -ComObject WScript.Shell
-    if($popup.Popup("Read this selected $svc assistant response into ChatGPT for project review? No other chat history or credentials.",10,'Windows AI Agent - review response',36) -ne 6){@{status='not approved'}|ConvertTo-Json -Compress;exit}
+    if($popup.Popup("Read this selected $svc assistant response into ChatGPT for project review? No other chat history or credentials.",10,'Pulsar Workbench - review response',36) -ne 6){@{status='not approved'}|ConvertTo-Json -Compress;exit}
     $el=$source.element;$cur=$el.Current
     if(!(SameApp $cur) -or $cur.IsPassword -or $cur.IsOffscreen -or !(ResponseIdentity $cur) -or $cur.Name -match $blocked -or $cur.AutomationId -match $blocked -or ($el.GetRuntimeId() -join '.') -ne $q.id){throw 'Assistant response changed.'}
     $tp=$el.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern)
@@ -267,7 +267,7 @@ $p=$e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
 if($p.Current.IsReadOnly -or ![string]::IsNullOrWhiteSpace([string]$p.Current.Value)){throw 'Composer is not empty or not writable; existing draft preserved.'}
 $popup=New-Object -ComObject WScript.Shell
 $msg="Draft ONLY (not send) in $svc, field '$($field.label)'? `n`nExact prompt:`n$([string]$q.text)"
-if($popup.Popup($msg,10,'Windows AI Agent - review prompt',36) -ne 6){@{status='not approved'}|ConvertTo-Json -Compress;exit}
+if($popup.Popup($msg,10,'Pulsar Workbench - review prompt',36) -ne 6){@{status='not approved'}|ConvertTo-Json -Compress;exit}
 $c=$e.Current
 if(!(SameApp $c) -or $c.IsPassword -or !$c.IsEnabled -or $c.IsOffscreen -or $c.ControlType.ProgrammaticName -ne 'ControlType.Edit' -or $c.Name -match $blocked -or $c.AutomationId -match $blocked -or (PromptIdentity $c) -ne $field.label -or ($e.GetRuntimeId() -join '.') -ne $q.id){throw 'Composer changed.'}
 $p=$e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
@@ -427,7 +427,7 @@ def mcp_reply_frames(raw,limit,allowed_ids,engine):
     return replies
 
 def dd_rpc_decode(raw,operation):
-    replies=mcp_reply_frames(raw,3_000_000,{1,2,3},"DeskDive")
+    replies=mcp_reply_frames(raw,3_000_000,{1,2,3},"Pulsar native controller")
     if any(k not in replies or replies[k].get("error") or not isinstance(replies[k].get("result"),dict) for k in [1,2]):
         raise ValueError("Pulsar MCP initialization/list failed.")
     info=replies[1]["result"].get("serverInfo",{})
@@ -1865,7 +1865,7 @@ def register(g):
         boot=g["_pulse_identity"](allow_paused=True)
         extra=" Also share up to 24 visible navigation/control labels from THIS app for accessibility grounding (no editable values, document/history extraction or hidden controls)." if include_controls else ""
         msg="Allow ChatGPT to see and control the current "+app+" window for "+str(minutes)+" minutes? Hide sensitive data. Physical mouse/keyboard or double Escape stop Pulsar. No approval screens, credentials, or system controls."+extra
-        if g["ps_json"](r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Pulsar',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":msg},timeout=65) is not True:
+        if g["ps_json"](r"$q=ConvertFrom-Json $env:WAI_REQUEST; $w=New-Object -ComObject WScript.Shell; $answer=$w.Popup([string]$q.message,60,'Pulsar Workbench',292); ConvertTo-Json -InputObject ($answer -eq 6)",{"message":msg},timeout=65) is not True:
             return {"status":"not approved"}
         # A popup may change focus; verify the exact same window before granting.
         if dd_window(g,app)!=w: raise ValueError("Window changed after local approval; no lease granted.")

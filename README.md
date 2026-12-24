@@ -24,7 +24,7 @@ Pulsar Workbench is an open-source Windows workbench for Model Context Protocol 
 | **Python** | MCP server and 108 locally scoped tools | [MCP bridge](src/bridge/) |
 | **Go** | Single Windows GUI launcher | [Launcher](src/launcher/) |
 
-The complete Rust tree is now included for transparent review. It is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1, not a claim that the Python MCP bridge has been rewritten in Rust. The exact upstream license and attribution remain intact.
+The complete Rust tree is now included for transparent review. Its baseline is the pinned DeskDive derivative plus the reviewed Pulsar patch used for Preview 1, followed by tracked Pulsar branding changes, not a claim that the Python MCP bridge has been rewritten in Rust. The exact upstream license and attribution remain intact.
 
 ## Intended capabilities
 
