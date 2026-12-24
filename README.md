@@ -18,6 +18,22 @@ Pulsar Workbench is an open-source Windows workbench for Model Context Protocol 
 
 > **Developer preview v0.1.0-preview.3:** Windows build, per-user installation, no-account local trial, and local MCP smoke tests passed. The installer is unsigned. Real ChatGPT tunnel and interactive desktop sessions have not yet been tested on this public release.
 
+## What can Pulsar do for ChatGPT?
+
+Without a connector, ChatGPT can give advice about your PC, but it cannot automatically inspect or operate your local Windows applications. Pulsar makes a supported set of local tools available inside an authorized ChatGPT conversation. Describe what you want in ordinary language; no terminal commands are needed for these requests.
+
+| Ask ChatGPT in your own words | What Pulsar does locally |
+|---|---|
+| "How much memory and disk space do I have left?" | Reads actual system diagnostics, without touching your mouse. |
+| "Check my approved project and tell me which branch I'm on." | Inspects the approved project and returns bounded read-only results. |
+| "Check the computer's health in the background." | Runs a fixed local workflow and returns progress and results without waiting for a new model decision after each step. |
+| "Download this supported official release to my inbox." | With local approval, downloads a pinned, verified public file; never automatically executes it. |
+| "Help me work in this app." | Requests a limited local desktop-control session for the selected application; you retain visible Stop and approval controls. |
+
+**How it communicates:** Your prompt → ChatGPT → your private MCP connection → Pulsar on Windows → local tool result back into the same chat.
+
+This lets ChatGPT reason from local results instead of relying only on manually copied text or repeated screenshots. It is a request/response bridge, not a new AI model or a continuous live video feed. The public preview has verified the local MCP engine and offline trial; live ChatGPT connection and interactive desktop workflows still need end-to-end validation on your own supported setup.
+
 ## Inside Pulsar: three languages, one app
 
 | Language | Role | Source |
