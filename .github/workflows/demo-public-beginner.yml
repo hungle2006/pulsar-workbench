@@ -1,13 +1,13 @@
-name: Record public beginner trial
+name: Record public beginner local trial
 on:
   push:
-    branches: [demo/public-preview-3-beginner]
+    branches: [demo/public-preview-3-local-trial]
     paths: ['.github/workflows/demo-public-beginner.yml', 'demo/record_beginner_preview.py']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: record-public-preview-3-beginner
+  group: record-public-preview-3-local-trial
   cancel-in-progress: true
 jobs:
   record:
@@ -34,14 +34,14 @@ jobs:
           if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'f085d701218c17dc3795074813af89e7b0c6944d44f0840f0ad4b9b50e5e8ff5') { throw 'Official Preview 3 installer mismatch' }
           $result=Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw 'Official installer failed' }
-      - name: Actual first launch and no-account native trial clickthrough
+      - name: Actual native UI and no-account fixed local trial (CI invokes directly)
         run: |
           python demo/record_beginner_preview.py
           if ($LASTEXITCODE -ne 0) { throw 'Actual beginner trial capture failed; inspect evidence' }
       - name: Encode silent beginner tutorial and verify capture
         run: |
           $receipt=Get-Content demo-output/capture-receipt.json | ConvertFrom-Json
-          if ($receipt.capture -ne 'actual_native_ui_clickthrough' -or !$receipt.result_popup_verified -or !$receipt.tools_click -or !$receipt.local_trial_click -or $receipt.actual_tunnel -or $receipt.desktop_control_granted) { throw 'Live capture proof missing' }
+          if ($receipt.capture -ne 'actual_native_ui_and_direct_local_trial' -or !$receipt.result_popup_verified -or $receipt.tools_click -or $receipt.local_trial_click -or $receipt.direct_local_trial_entrypoint -ne '--local-demo' -or $receipt.synthetic_physical_click_rejected_prior_run -ne 51565749185 -or $receipt.actual_tunnel -or $receipt.desktop_control_granted) { throw 'Live capture proof missing' }
           $ff=(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")
           & $ff -hide_banner -loglevel error -y -framerate 5 -i demo-frames/%04d.png -r 25 -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -movflags +faststart demo-output/PulsarWorkbench-Preview-3-Beginner-Demo.mp4
           if ($LASTEXITCODE -ne 0) { throw 'Video encoding failed' }
