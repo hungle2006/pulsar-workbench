@@ -20,6 +20,8 @@ Open the single Pulsar control panel. In the connection section, enter only **yo
 
 A connection-ready indicator means the transport has connected. Check a read-only operation before requesting control. If new tools have appeared in a later manually installed release, use the AI host's normal connector refresh function.
 
+Then follow [Connect Pulsar to ChatGPT](CHATGPT.md) for the exact custom-plugin setup steps.
+
 ## 3. Test background work
 
 Start with a read-only request such as:
