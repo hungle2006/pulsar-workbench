@@ -1,0 +1,42 @@
+name: First-time setup help
+description: Need help installing, trying Pulsar, or connecting ChatGPT?
+title: "[Setup]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! You do not need to be a programmer to ask a question.
+        Never paste a runtime API key, password, tunnel ID, private file or unredacted screenshot.
+  - type: input
+    id: version
+    attributes:
+      label: Pulsar version
+      placeholder: e.g. 0.1.0-preview.2
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where are you stuck?
+      options:
+        - Downloading or installing
+        - Opening the Pulsar Island
+        - Local trial without an account
+        - Connecting my own ChatGPT tunnel
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: What did you expect and what happened?
+      description: Include Windows version and the exact error, if known. Crop screenshots to Pulsar only; remove private details.
+    validations:
+      required: true
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Privacy
+      options:
+        - label: I have removed credentials and personal information from this report.
+          required: true
