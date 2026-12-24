@@ -1,0 +1,46 @@
+name: Publish verified public Preview 2 demo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-preview-2-demo.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hungle2006/pulsar-workbench
+    steps:
+      - name: Verify reviewed demo artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/hungle2006/pulsar-workbench/actions/runs/51562609105 > run.json
+          gh api repos/hungle2006/pulsar-workbench/actions/artifacts/17757598704 > artifact.json
+          gh release view v0.1.0-preview.2 --json isPrerelease,assets > release.json
+          gh api repos/hungle2006/pulsar-workbench/actions/artifacts/17757598704/zip > demo.zip
+          echo '2cbf6247a3f564afd1f1f9d02a2cbfe1a5299db34a8c3ff2653a21795fe3ebc3  demo.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import json, hashlib, zipfile
+          from pathlib import Path
+          run=json.load(open("run.json")); a=json.load(open("artifact.json")); r=json.load(open("release.json"))
+          assert run["conclusion"]=="success" and run["head_sha"]=="6a937365a6f9e2e5639d88094c7469ea98dacaea"
+          assert a["workflow_run"]["id"]==51562609105 and not a["expired"]
+          assert a["digest"]=="sha256:2cbf6247a3f564afd1f1f9d02a2cbfe1a5299db34a8c3ff2653a21795fe3ebc3"
+          assert r["isPrerelease"] and any(x["name"]=="PulsarWorkbenchSetup-0.1.0-preview.2.exe" and x["digest"]=="sha256:fac6a13c9b5be70b991f42fea73bec6ac6217d8a5396333cfa6ed8762fe78c70" for x in r["assets"])
+          assert not any(x["name"] in {"PulsarWorkbench-Preview-2-Demo.mp4","PulsarWorkbench-Preview-2-Actual-UI.png"} for x in r["assets"])
+          with zipfile.ZipFile("demo.zip") as z:
+              video=[n for n in z.namelist() if n.lower().endswith(".mp4")]
+              assert len(video)==1
+              data=z.read(video[0])
+          assert len(data)==224366 and hashlib.sha256(data).hexdigest()=="ef5568f1accfaca85a57be6ea4d8b304046edc1e9ca12e76d67b9167be3ccc4d"
+          Path("PulsarWorkbench-Preview-2-Demo.mp4").write_bytes(data)
+          PY
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of json PulsarWorkbench-Preview-2-Demo.mp4
+          ffmpeg -hide_banner -loglevel error -ss 8 -i PulsarWorkbench-Preview-2-Demo.mp4 -frames:v 1 PulsarWorkbench-Preview-2-Actual-UI.png
+          gh release upload v0.1.0-preview.2 PulsarWorkbench-Preview-2-Demo.mp4 PulsarWorkbench-Preview-2-Actual-UI.png
+          gh release view v0.1.0-preview.2 --json url,assets
