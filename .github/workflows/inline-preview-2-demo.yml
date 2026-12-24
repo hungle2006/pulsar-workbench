@@ -1,0 +1,54 @@
+name: Feature animated real demo in README
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inline-preview-2-demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inline-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hungle2006/pulsar-workbench
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Convert the verified recording to a looping inline GIF
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          gh release download v0.1.0-preview.2 --pattern PulsarWorkbench-Preview-2-Demo.mp4 --dir "$work"
+          echo "ef5568f1accfaca85a57be6ea4d8b304046edc1e9ca12e76d67b9167be3ccc4d  $work/PulsarWorkbench-Preview-2-Demo.mp4" | sha256sum -c -
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          test ! -e docs/demo-preview-2.gif
+          ffmpeg -hide_banner -loglevel error -i "$work/PulsarWorkbench-Preview-2-Demo.mp4" -filter_complex "[0:v]fps=8,scale=960:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 docs/demo-preview-2.gif
+          if [ "$(stat -c%s docs/demo-preview-2.gif)" -gt 6000000 ]; then
+            ffmpeg -y -hide_banner -loglevel error -i "$work/PulsarWorkbench-Preview-2-Demo.mp4" -filter_complex "[0:v]fps=6,scale=800:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 docs/demo-preview-2.gif
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          gif=Path("docs/demo-preview-2.gif").read_bytes()
+          assert gif[:6] in (b"GIF87a",b"GIF89a") and 10000<len(gif)<6000000
+          r=Path("README.md")
+          s=r.read_text(encoding="utf-8")
+          old="[![Actual Windows cloud recording — click to download the 20-second MP4](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Actual-UI.png)](https://github.com/hungle2006/pulsar-workbench/releases/download/v0.1.0-preview.2/PulsarWorkbench-Preview-2-Demo.mp4)"
+          assert old in s
+          s=s.replace(old,"![Actual 20-second Preview 2 recording, looping inline](docs/demo-preview-2.gif)")
+          s=s.replace("[▶ Watch/download the actual Preview 2 demo]","[Optional MP4 copy]")
+          r.write_text(s,encoding="utf-8")
+          print("GIF bytes",len(gif),"SHA256",hashlib.sha256(gif).hexdigest())
+          PY
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames:format=duration -of json docs/demo-preview-2.gif
+          git add docs/demo-preview-2.gif README.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Show the real Windows demo as an inline looping animation'
+          git push origin HEAD:main
+          git rev-parse HEAD
