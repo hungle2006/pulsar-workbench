@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="Illustrated Pulsar Workbench control panel, not a screenshot of released software">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#233149"/></linearGradient></defs>
+<rect width="960" height="520" rx="24" fill="url(#bg)"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="45" y="53" font-size="15" letter-spacing="3" fill="#9aaac1">PULSAR / WORKBENCH</text>
+<text x="45" y="98" font-size="27" font-weight="600" fill="#f5f7fa">One panel. Clear control.</text>
+<rect x="45" y="128" width="870" height="50" rx="25" fill="#090d14" stroke="#42536b"/>
+<path d="M72 153h8l6-13 9 25 8-12h12" fill="none" stroke="#f0a1bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="128" y="158" fill="#f2f4f8" font-weight="600" font-size="17">Pulsar</text>
+<circle cx="228" cy="153" r="5" fill="#6dd9ab"/><text x="241" y="158" fill="#9caec4" font-size="14">Connected</text>
+<text x="458" y="158" fill="#a1aeca" font-size="14">Background inspection  ·  2 / 4</text>
+<rect x="788" y="136" width="110" height="34" rx="17" fill="#3f2a2e"/><text x="818" y="158" fill="#ffc0ac" font-size="15" font-weight="600">■ Stop</text>
+<rect x="288" y="195" width="384" height="262" rx="22" stroke="#40516b" fill="#101925"/>
+<text x="311" y="230" fill="#f5f7fb" font-weight="600" font-size="20">Connection</text>
+<text x="311" y="257" fill="#a4b4c9" font-size="13">Use your own private MCP connection.</text>
+<text x="311" y="285" fill="#cbd5e3" font-size="13">Tunnel ID</text>
+<rect x="311" y="293" width="337" height="34" rx="6" fill="#1e2b3e" stroke="#46556a"/><text x="323" y="315" fill="#9aaac1" font-size="12">Your own connector identifier</text>
+<text x="311" y="348" fill="#cbd5e3" font-size="13">Runtime credential</text>
+<rect x="311" y="356" width="337" height="34" rx="6" fill="#1e2b3e" stroke="#46556a"/><text x="323" y="378" fill="#8ea1bc" font-size="13">••••••••••••••••</text>
+<rect x="311" y="406" width="162" height="33" rx="16" fill="#70445e"/><text x="354" y="428" fill="#fff" font-size="13">Connect</text>
+<rect x="486" y="406" width="162" height="33" rx="16" fill="#28364a"/><text x="528" y="428" fill="#e0e8f3" font-size="13">Disconnect</text>
+<text x="45" y="492" fill="#8e9db3" font-size="12">ILLUSTRATED PRODUCT CONCEPT — NOT A RELEASE SCREENSHOT. NO ACTUAL CREDENTIALS SHOWN.</text>
+</g></svg>
