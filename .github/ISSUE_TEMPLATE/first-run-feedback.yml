@@ -23,6 +23,7 @@ body:
         - Installed and opened the Island, but local trial did not finish
         - Could not install or open Pulsar
         - Connected my own ChatGPT tunnel and received a read-only result
+        - My ChatGPT workspace did not offer custom MCP or Tunnel setup
         - Tried connecting ChatGPT but did not receive a result
         - Only read the instructions (not installed yet)
     validations:
